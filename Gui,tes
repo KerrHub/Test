@@ -1,485 +1,480 @@
--- Load Luna Interface Suite
-local Luna = loadstring(game:HttpGet("https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/master/source.lua", true))()
-
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local Stats = game:GetService("Stats")
-local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local CoreGui = game:GetService("CoreGui")
 
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
--- Create Main Window ("Kerr Hub")
-local Window = Luna:CreateWindow({
-	Name = "Kerr Hub",
-	Subtitle = "CS2 / Toggle UI",
-	LogoID = "82795327169782",
-	LoadingEnabled = true,
-	LoadingTitle = "Kerr Hub",
-	LoadingSubtitle = "Loading Module...",
-	ConfigSettings = {
-		RootFolder = nil,
-		ConfigFolder = "KerrHubConfig"
-	},
-	KeySystem = false
-})
+-- Theme Constants (KERR // Pink & White Hub)
+local Theme = {
+	HubWhite = Color3.fromRGB(248, 250, 252),
+	CardWhite = Color3.fromRGB(255, 255, 255),
+	SoftPinkSurface = Color3.fromRGB(255, 240, 247),
+	Pink = Color3.fromRGB(255, 85, 165),
+	PinkDim = Color3.fromRGB(214, 52, 128),
+	Border = Color3.fromRGB(226, 232, 240),
+	TextMain = Color3.fromRGB(20, 24, 31),
+	TextMuted = Color3.fromRGB(100, 112, 130),
+	HeaderFont = Enum.Font.Michroma,
+	MonoFont = Enum.Font.RobotoMono,
+}
 
--- =====================================================================
--- BIGGER PANEL SIZE & DRAGGABLE BOTTOM-RIGHT CORNER GRIP
--- =====================================================================
-local BIG_PANEL_SIZE = UDim2.fromOffset(720, 480)
-local MIN_PANEL_WIDTH = 460
-local MIN_PANEL_HEIGHT = 300
-
-local function findLunaMainFrame()
-	local containers = {}
-	pcall(function()
-		table.insert(containers, CoreGui)
-	end)
-	local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
-	if playerGui then
-		table.insert(containers, playerGui)
-	end
-
-	local bestFrame = nil
-	local bestArea = 0
-
-	for _, root in ipairs(containers) do
-		for _, desc in ipairs(root:GetDescendants()) do
-			if desc:IsA("Frame") or desc:IsA("CanvasGroup") then
-				local nameLower = string.lower(desc.Name)
-				local size = desc.AbsoluteSize
-				local area = size.X * size.Y
-				if area > 40000 and (
-					string.find(nameLower, "main", 1, true)
-					or string.find(nameLower, "window", 1, true)
-					or string.find(nameLower, "luna", 1, true)
-					or string.find(nameLower, "container", 1, true)
-					or string.find(nameLower, "holder", 1, true)
-				) then
-					if area > bestArea then
-						bestArea = area
-						bestFrame = desc
-					end
-				end
-			end
-		end
-	end
-
-	return bestFrame
+local function addStroke(parent, color, thickness)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color or Theme.Border
+	stroke.Thickness = thickness or 1
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+	return stroke
 end
 
-local function applyBigPanelSize(targetFrame)
-	pcall(function()
-		if Window then
-			if typeof(Window.SetSize) == "function" then
-				Window:SetSize(BIG_PANEL_SIZE)
-			elseif Window.Size then
-				Window.Size = BIG_PANEL_SIZE
-			end
-		end
-	end)
-
-	if targetFrame and targetFrame.Parent then
-		pcall(function()
-			targetFrame.Size = BIG_PANEL_SIZE
-		end)
-	end
+local function addCorner(parent, radius)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius or 3)
+	corner.Parent = parent
+	return corner
 end
 
-local function attachCornerGrip(targetFrame)
-	if not targetFrame or targetFrame:FindFirstChild("KerrCornerGrip") then
-		return
-	end
+-- Root ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "KerrHubUI"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
 
-	local gripButton = Instance.new("TextButton")
-	gripButton.Name = "KerrCornerGrip"
-	gripButton.AnchorPoint = Vector2.new(1, 1)
-	gripButton.Position = UDim2.new(1, -4, 1, -4)
-	gripButton.Size = UDim2.fromOffset(22, 22)
-	gripButton.BackgroundColor3 = Color3.fromRGB(24, 30, 44)
-	gripButton.BackgroundTransparency = 0.15
-	gripButton.BorderSizePixel = 0
-	gripButton.Text = "◢"
-	gripButton.TextColor3 = Color3.fromRGB(148, 163, 184)
-	gripButton.TextSize = 14
-	gripButton.Font = Enum.Font.GothamBold
-	gripButton.AutoButtonColor = false
-	gripButton.ZIndex = 999
-	gripButton.Parent = targetFrame
+-- Main Hub Window (KERR)
+local main = Instance.new("Frame")
+main.Name = "KERR"
+main.AnchorPoint = Vector2.new(0.5, 0.5)
+main.Size = UDim2.fromScale(0.48, 0.58)
+main.Position = UDim2.fromScale(0.5, 0.5)
+main.BackgroundColor3 = Theme.HubWhite
+main.Active = true
+main.Parent = gui
+addCorner(main, 3)
+addStroke(main, Theme.Pink, 1.4)
 
-	local gripCorner = Instance.new("UICorner")
-	gripCorner.CornerRadius = UDim.new(0, 6)
-	gripCorner.Parent = gripButton
+local sizeConstraint = Instance.new("UISizeConstraint")
+sizeConstraint.MinSize = Vector2.new(460, 320)
+sizeConstraint.MaxSize = Vector2.new(860, 600)
+sizeConstraint.Parent = main
 
-	local gripStroke = Instance.new("UIStroke")
-	gripStroke.Color = Color3.fromRGB(255, 255, 255)
-	gripStroke.Transparency = 0.82
-	gripStroke.Parent = gripButton
+-- Top Tactical Header Bar (Draggable)
+local topBar = Instance.new("Frame")
+topBar.Name = "TopBar"
+topBar.Size = UDim2.new(1, 0, 0.11, 0)
+topBar.BackgroundColor3 = Theme.CardWhite
+topBar.BorderSizePixel = 0
+topBar.Active = true
+topBar.Parent = main
+addStroke(topBar, Theme.Border, 1)
 
+local statusDot = Instance.new("Frame")
+statusDot.AnchorPoint = Vector2.new(0, 0.5)
+statusDot.Size = UDim2.fromOffset(8, 8)
+statusDot.Position = UDim2.new(0, 14, 0.5, 0)
+statusDot.BackgroundColor3 = Theme.Pink
+statusDot.Parent = topBar
+addCorner(statusDot, 2)
+
+local brandLabel = Instance.new("TextLabel")
+brandLabel.Size = UDim2.new(0.65, 0, 1, 0)
+brandLabel.Position = UDim2.new(0, 30, 0, 0)
+brandLabel.BackgroundTransparency = 1
+brandLabel.Font = Theme.HeaderFont
+brandLabel.Text = "KERR"
+brandLabel.TextColor3 = Theme.TextMain
+brandLabel.TextSize = 14
+brandLabel.TextXAlignment = Enum.TextXAlignment.Left
+brandLabel.Parent = topBar
+
+local buildTag = Instance.new("TextLabel")
+buildTag.AnchorPoint = Vector2.new(1, 0.5)
+buildTag.Size = UDim2.new(0.28, 0, 0.6, 0)
+buildTag.Position = UDim2.new(1, -12, 0.5, 0)
+buildTag.BackgroundColor3 = Theme.SoftPinkSurface
+buildTag.Font = Theme.MonoFont
+buildTag.Text = "[RIGHT-SHIFT]"
+buildTag.TextColor3 = Theme.PinkDim
+buildTag.TextSize = 11
+buildTag.Parent = topBar
+addCorner(buildTag, 2)
+addStroke(buildTag, Theme.Pink, 1)
+
+-- Dragging Logic for TopBar
+do
 	local dragging = false
-	local dragStartMouse = Vector2.zero
-	local startWidth = targetFrame.AbsoluteSize.X
-	local startHeight = targetFrame.AbsoluteSize.Y
+	local dragInput = nil
+	local dragStart = Vector2.zero
+	local startPos = UDim2.new()
 
-	gripButton.MouseEnter:Connect(function()
-		gripButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-		gripStroke.Transparency = 0.35
-	end)
-
-	gripButton.MouseLeave:Connect(function()
-		if not dragging then
-			gripButton.TextColor3 = Color3.fromRGB(148, 163, 184)
-			gripStroke.Transparency = 0.82
-		end
-	end)
-
-	gripButton.InputBegan:Connect(function(input)
+	topBar.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
-			dragStartMouse = Vector2.new(input.Position.X, input.Position.Y)
-			startWidth = targetFrame.AbsoluteSize.X
-			startHeight = targetFrame.AbsoluteSize.Y
-			gripButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+			dragStart = input.Position
+			startPos = main.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	topBar.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
 		end
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if not dragging then
+		if dragging and input == dragInput then
+			local delta = input.Position - dragStart
+			main.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+-- Body Container
+local body = Instance.new("Frame")
+body.Name = "Body"
+body.Size = UDim2.new(1, 0, 0.89, 0)
+body.Position = UDim2.new(0, 0, 0.11, 0)
+body.BackgroundTransparency = 1
+body.Parent = main
+
+-- Left Navigation Rail
+local navRail = Instance.new("Frame")
+navRail.Name = "NavRail"
+navRail.Size = UDim2.new(0.27, 0, 1, 0)
+navRail.BackgroundColor3 = Theme.CardWhite
+navRail.BorderSizePixel = 0
+navRail.Parent = body
+addStroke(navRail, Theme.Border, 1)
+
+local navLayout = Instance.new("UIListLayout")
+navLayout.Padding = UDim.new(0, 6)
+navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+navLayout.Parent = navRail
+
+local navPad = Instance.new("UIPadding")
+navPad.PaddingTop = UDim.new(0, 12)
+navPad.PaddingLeft = UDim.new(0, 8)
+navPad.PaddingRight = UDim.new(0, 8)
+navPad.Parent = navRail
+
+-- Right Content Viewport
+local viewport = Instance.new("Frame")
+viewport.Name = "Viewport"
+viewport.Size = UDim2.new(0.73, 0, 1, 0)
+viewport.Position = UDim2.new(0.27, 0, 0, 0)
+viewport.BackgroundTransparency = 1
+viewport.Parent = body
+
+-- Helper: Create Tab + Page
+local tabs = {}
+local pages = {}
+
+local function createTab(tabName, codeTag)
+	local btn = Instance.new("TextButton")
+	btn.Name = tabName .. "Tab"
+	btn.Size = UDim2.new(1, 0, 0, 34)
+	btn.BackgroundColor3 = Theme.HubWhite
+	btn.AutoButtonColor = false
+	btn.Font = Theme.MonoFont
+	btn.Text = "  " .. codeTag .. "  " .. tabName:upper()
+	btn.TextColor3 = Theme.TextMuted
+	btn.TextSize = 12
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.Parent = navRail
+	addCorner(btn, 2)
+	local stroke = addStroke(btn, Theme.Border, 1)
+
+	local accentBar = Instance.new("Frame")
+	accentBar.Size = UDim2.new(0, 3, 1, 0)
+	accentBar.BackgroundColor3 = Theme.Pink
+	accentBar.BackgroundTransparency = 1
+	accentBar.BorderSizePixel = 0
+	accentBar.Parent = btn
+
+	local page = Instance.new("ScrollingFrame")
+	page.Name = tabName .. "Page"
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+	page.ScrollBarThickness = 3
+	page.ScrollBarImageColor3 = Theme.Pink
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.Visible = false
+	page.Parent = viewport
+
+	local pageLayout = Instance.new("UIListLayout")
+	pageLayout.Padding = UDim.new(0, 8)
+	pageLayout.Parent = page
+
+	local pagePad = Instance.new("UIPadding")
+	pagePad.PaddingTop = UDim.new(0, 12)
+	pagePad.PaddingBottom = UDim.new(0, 12)
+	pagePad.PaddingLeft = UDim.new(0, 14)
+	pagePad.PaddingRight = UDim.new(0, 14)
+	pagePad.Parent = page
+
+	tabs[tabName] = { Button = btn, Stroke = stroke, Bar = accentBar }
+	pages[tabName] = page
+
+	btn.MouseButton1Click:Connect(function()
+		for name, data in pairs(tabs) do
+			local active = (name == tabName)
+			pages[name].Visible = active
+			TweenService:Create(data.Button, TweenInfo.new(0.15), {
+				TextColor3 = active and Theme.TextMain or Theme.TextMuted,
+				BackgroundColor3 = active and Theme.SoftPinkSurface or Theme.HubWhite,
+			}):Play()
+			TweenService:Create(data.Stroke, TweenInfo.new(0.15), {
+				Color = active and Theme.Pink or Theme.Border,
+			}):Play()
+			TweenService:Create(data.Bar, TweenInfo.new(0.15), {
+				BackgroundTransparency = active and 0 or 1,
+			}):Play()
+		end
+	end)
+
+	return page
+end
+
+-- Helper: Create Tactical Toggle Row
+local function createToggle(parentPage, labelText, subText, defaultState, callback)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 48)
+	row.BackgroundColor3 = Theme.CardWhite
+	row.Parent = parentPage
+	addCorner(row, 3)
+	local rowStroke = addStroke(row, Theme.Border, 1)
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(0.72, 0, 0.55, 0)
+	title.Position = UDim2.new(0, 12, 0, 4)
+	title.BackgroundTransparency = 1
+	title.Font = Theme.MonoFont
+	title.Text = labelText:upper()
+	title.TextColor3 = Theme.TextMain
+	title.TextSize = 12
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Parent = row
+
+	local desc = Instance.new("TextLabel")
+	desc.Size = UDim2.new(0.72, 0, 0.4, 0)
+	desc.Position = UDim2.new(0, 12, 0.52, 0)
+	desc.BackgroundTransparency = 1
+	desc.Font = Theme.MonoFont
+	desc.Text = subText
+	desc.TextColor3 = Theme.TextMuted
+	desc.TextSize = 10
+	desc.TextXAlignment = Enum.TextXAlignment.Left
+	desc.Parent = row
+
+	local switchBtn = Instance.new("TextButton")
+	switchBtn.AnchorPoint = Vector2.new(1, 0.5)
+	switchBtn.Size = UDim2.fromOffset(58, 24)
+	switchBtn.Position = UDim2.new(1, -12, 0.5, 0)
+	switchBtn.BackgroundColor3 = defaultState and Theme.Pink or Theme.HubWhite
+	switchBtn.AutoButtonColor = false
+	switchBtn.Font = Theme.MonoFont
+	switchBtn.Text = defaultState and "ACTIVE" or "OFF"
+	switchBtn.TextColor3 = defaultState and Theme.CardWhite or Theme.TextMuted
+	switchBtn.TextSize = 10
+	switchBtn.Parent = row
+	addCorner(switchBtn, 2)
+	local switchStroke = addStroke(switchBtn, defaultState and Theme.Pink or Theme.Border, 1)
+
+	local state = defaultState
+	switchBtn.MouseButton1Click:Connect(function()
+		state = not state
+		switchBtn.Text = state and "ACTIVE" or "OFF"
+		TweenService:Create(switchBtn, TweenInfo.new(0.16), {
+			BackgroundColor3 = state and Theme.Pink or Theme.HubWhite,
+			TextColor3 = state and Theme.CardWhite or Theme.TextMuted,
+		}):Play()
+		TweenService:Create(switchStroke, TweenInfo.new(0.16), {
+			Color = state and Theme.Pink or Theme.Border,
+		}):Play()
+		TweenService:Create(rowStroke, TweenInfo.new(0.16), {
+			Color = state and Theme.PinkDim or Theme.Border,
+		}):Play()
+		if callback then
+			callback(state)
+		end
+	end)
+end
+
+-- Helper: Create Interactive Numeric Slider Row
+local function createSlider(parentPage, labelText, minVal, maxVal, defaultVal, step, suffix, callback)
+	step = step or 1
+	suffix = suffix or ""
+
+	local function snapValue(raw)
+		local clamped = math.clamp(raw, minVal, maxVal)
+		local snapped = math.floor((clamped / step) + 0.5) * step
+		return math.clamp(snapped, minVal, maxVal)
+	end
+
+	local function formatValue(val)
+		if step >= 1 then
+			return string.format("%d%s", math.floor(val + 0.5), suffix)
+		end
+		return string.format("%.1f%s", val, suffix)
+	end
+
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 56)
+	row.BackgroundColor3 = Theme.CardWhite
+	row.Parent = parentPage
+	addCorner(row, 3)
+	local rowStroke = addStroke(row, Theme.Border, 1)
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(0.68, 0, 0, 20)
+	title.Position = UDim2.new(0, 12, 0, 6)
+	title.BackgroundTransparency = 1
+	title.Font = Theme.MonoFont
+	title.Text = labelText:upper()
+	title.TextColor3 = Theme.TextMain
+	title.TextSize = 12
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Parent = row
+
+	local initialVal = snapValue(defaultVal)
+
+	local valueBadge = Instance.new("TextLabel")
+	valueBadge.AnchorPoint = Vector2.new(1, 0)
+	valueBadge.Size = UDim2.new(0.26, 0, 0, 20)
+	valueBadge.Position = UDim2.new(1, -12, 0, 6)
+	valueBadge.BackgroundTransparency = 1
+	valueBadge.Font = Theme.MonoFont
+	valueBadge.Text = formatValue(initialVal)
+	valueBadge.TextColor3 = Theme.PinkDim
+	valueBadge.TextSize = 12
+	valueBadge.TextXAlignment = Enum.TextXAlignment.Right
+	valueBadge.Parent = row
+
+	-- Track Background
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.Size = UDim2.new(1, -24, 0, 10)
+	track.Position = UDim2.new(0, 12, 0, 34)
+	track.BackgroundColor3 = Theme.HubWhite
+	track.Active = true
+	track.Parent = row
+	addCorner(track, 2)
+	addStroke(track, Theme.Border, 1)
+
+	-- Active Fill Bar
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = Theme.Pink
+	fill.BorderSizePixel = 0
+	fill.Parent = track
+	addCorner(fill, 2)
+
+	-- Thumb Indicator
+	local thumb = Instance.new("Frame")
+	thumb.Name = "Thumb"
+	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
+	thumb.Size = UDim2.fromOffset(10, 16)
+	thumb.Position = UDim2.new(0, 0, 0.5, 0)
+	thumb.BackgroundColor3 = Theme.CardWhite
+	thumb.Parent = track
+	addCorner(thumb, 2)
+	addStroke(thumb, Theme.Pink, 1.5)
+
+	local currentVal = initialVal
+	local sliding = false
+
+	local function setFromValue(newVal, fireCallback)
+		currentVal = snapValue(newVal)
+		local alpha = (maxVal == minVal) and 0 or ((currentVal - minVal) / (maxVal - minVal))
+		fill.Size = UDim2.fromScale(alpha, 1)
+		thumb.Position = UDim2.new(alpha, 0, 0.5, 0)
+		valueBadge.Text = formatValue(currentVal)
+		if fireCallback and callback then
+			callback(currentVal)
+		end
+	end
+
+	local function updateFromScreenX(screenX)
+		local absPos = track.AbsolutePosition.X
+		local absSize = track.AbsoluteSize.X
+		if absSize <= 0 then
 			return
 		end
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-			local deltaX = input.Position.X - dragStartMouse.X
-			local deltaY = input.Position.Y - dragStartMouse.Y
+		local alpha = math.clamp((screenX - absPos) / absSize, 0, 1)
+		setFromValue(minVal + alpha * (maxVal - minVal), true)
+	end
 
-			local viewportSize = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1920, 1080)
-			local maxWidth = math.max(MIN_PANEL_WIDTH, viewportSize.X - targetFrame.AbsolutePosition.X - 12)
-			local maxHeight = math.max(MIN_PANEL_HEIGHT, viewportSize.Y - targetFrame.AbsolutePosition.Y - 12)
+	track.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			sliding = true
+			rowStroke.Color = Theme.Pink
+			updateFromScreenX(input.Position.X)
+		end
+	end)
 
-			local newWidth = math.clamp(startWidth + deltaX, MIN_PANEL_WIDTH, maxWidth)
-			local newHeight = math.clamp(startHeight + deltaY, MIN_PANEL_HEIGHT, maxHeight)
-
-			targetFrame.Size = UDim2.fromOffset(newWidth, newHeight)
+	UserInputService.InputChanged:Connect(function(input)
+		if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			updateFromScreenX(input.Position.X)
 		end
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-			dragging = false
-			gripButton.TextColor3 = Color3.fromRGB(148, 163, 184)
-			gripStroke.Transparency = 0.82
+		if sliding and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			sliding = false
+			rowStroke.Color = Theme.Border
 		end
 	end)
+
+	setFromValue(initialVal, false)
 end
 
-task.spawn(function()
-	for _ = 1, 30 do
-		local mainFrame = findLunaMainFrame()
-		if mainFrame then
-			applyBigPanelSize(mainFrame)
-			task.wait(0.05)
-			attachCornerGrip(mainFrame)
-			break
-		end
-		task.wait(0.1)
+-- Populate Tabs & Modules
+local systemsPage = createTab("Systems", "01")
+local visualsPage = createTab("Visuals", "02")
+local configPage = createTab("Config", "03")
+
+createToggle(systemsPage, "Kinetic Overdrive", "Boost movement responsiveness & dash recovery", true, function(val)
+	print("Kinetic Overdrive:", val)
+end)
+createSlider(systemsPage, "Dash Impulse", 10, 100, 55, 5, "%", function(val)
+	print("Dash Impulse:", val)
+end)
+createSlider(systemsPage, "Walk Speed Multiplier", 1.0, 2.5, 1.2, 0.1, "x", function(val)
+	print("Walk Speed Multiplier:", val)
+end)
+
+createToggle(visualsPage, "Pink Edge Tint", "Apply pink edge highlights to screen modules", true)
+createSlider(visualsPage, "Field of View", 70, 110, 85, 1, "°", function(val)
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.FieldOfView = val
 	end
 end)
 
--- =====================================================================
--- TABS & SECTIONS (All UI elements built in Luna Interface Suite)
--- =====================================================================
-local MainTab = Window:CreateTab({
-	Name = "Controls",
-	Icon = "tune",
-	ImageSource = "Material",
-	ShowTitle = true
-})
+createToggle(configPage, "Compact Mode", "Reduce padding across all tactical containers", false)
+createSlider(configPage, "UI Scale Offset", 80, 120, 100, 5, "%")
 
-local MovementTab = Window:CreateTab({
-	Name = "Movement & Visuals",
-	Icon = "bolt",
-	ImageSource = "Material",
-	ShowTitle = true
-})
+-- Activate First Tab
+tabs["Systems"].Button.MouseButton1Click:Fire()
 
-local ConfigTab = Window:CreateTab({
-	Name = "Config & Info",
-	Icon = "settings",
-	ImageSource = "Material",
-	ShowTitle = true
-})
-
-MainTab:CreateSection("Gameplay Toggles")
-MovementTab:CreateSection("Movement & Camera Modifiers")
-ConfigTab:CreateSection("Profile & Telemetry")
-
--- =====================================================================
--- SHARED STATE & CHARACTER HELPERS
--- =====================================================================
-local speedEnabled = false
-local targetWalkSpeed = 16
-local autoRespawn = true
-local jumpBoostEnabled = false
-local targetJumpPower = 50
-local targetFov = 70
-
-local function getHumanoid()
-	local character = player and player.Character
-	return character and character:FindFirstChildOfClass("Humanoid")
-end
-
-local function applyCharacterStats()
-	local humanoid = getHumanoid()
-	if humanoid then
-		humanoid.WalkSpeed = speedEnabled and targetWalkSpeed or 16
-		humanoid.UseJumpPower = true
-		humanoid.JumpPower = jumpBoostEnabled and targetJumpPower or 50
-	end
-	local camera = Workspace.CurrentCamera
-	if camera then
-		camera.FieldOfView = targetFov
-	end
-end
-
-player.CharacterAdded:Connect(function(character)
-	character:WaitForChild("Humanoid")
-	if autoRespawn then
-		applyCharacterStats()
+-- Toggle Visibility with RightShift
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and input.KeyCode == Enum.KeyCode.RightShift then
+		main.Visible = not main.Visible
 	end
 end)
-
--- =====================================================================
--- CONTROLS TAB: SPEED BOOST, KEYBIND, SLIDER, RESPAWN & FPS/PING PILL
--- =====================================================================
-MainTab:CreateToggle({
-	Name = "Speed Boost",
-	Description = "Toggles WalkSpeed between 32 and 16",
-	CurrentValue = false,
-	Callback = function(Value)
-		speedEnabled = Value
-		if Value and targetWalkSpeed <= 16 then
-			targetWalkSpeed = 32
-		end
-		applyCharacterStats()
-
-		Luna:Notification({
-			Title = "Speed Boost",
-			Icon = "bolt",
-			ImageSource = "Material",
-			Content = Value and ("Speed Boost ENABLED (" .. tostring(targetWalkSpeed) .. ")") or "Speed Boost DISABLED (16)"
-		})
-	end
-}, "SpeedBoostToggle")
-
-MainTab:CreateBind({
-	Name = "Toggle UI Keybind",
-	Description = "Press key to show/hide interface",
-	CurrentBind = "RightShift",
-	HoldToInteract = false,
-	Callback = function() end,
-	OnChangedCallback = function(Bind)
-		print("Kerr Hub UI Keybind set to:", Bind)
-	end
-}, "WindowBind")
-
-MainTab:CreateSlider({
-	Name = "WalkSpeed Calibration",
-	Range = {16, 64},
-	Increment = 1,
-	CurrentValue = 16,
-	Callback = function(Value)
-		targetWalkSpeed = Value
-		if speedEnabled or Value > 16 then
-			speedEnabled = true
-			applyCharacterStats()
-		end
-	end
-}, "WalkSpeedSlider")
-
-MainTab:CreateToggle({
-	Name = "Auto-Reapply on Respawn",
-	Description = "Hooks CharacterAdded to preserve movement stats after respawn",
-	CurrentValue = true,
-	Callback = function(Value)
-		autoRespawn = Value
-		Luna:Notification({
-			Title = "Respawn Persistence",
-			Icon = "sync",
-			ImageSource = "Material",
-			Content = Value and "CharacterAdded hook ENABLED" or "CharacterAdded hook DISABLED"
-		})
-	end
-}, "AutoRespawnToggle")
-
--- Top-Right Screen FPS & Ping Pill (Luna ScreenGui Overlay)
-local pillScreenGui = Instance.new("ScreenGui")
-pillScreenGui.Name = "KerrTopRightFpsPingPill"
-pillScreenGui.ResetOnSpawn = false
-pillScreenGui.Parent = player:WaitForChild("PlayerGui")
-
-local pillFrame = Instance.new("Frame")
-pillFrame.Name = "PillBadge"
-pillFrame.AnchorPoint = Vector2.new(1, 0)
-pillFrame.Position = UDim2.new(1, -16, 0, 56)
-pillFrame.Size = UDim2.new(0, 148, 0, 30)
-pillFrame.BackgroundColor3 = Color3.fromRGB(13, 17, 26)
-pillFrame.BackgroundTransparency = 0.08
-pillFrame.BorderSizePixel = 0
-pillFrame.Parent = pillScreenGui
-
-local pillCorner = Instance.new("UICorner")
-pillCorner.CornerRadius = UDim.new(1, 0)
-pillCorner.Parent = pillFrame
-
-local pillStroke = Instance.new("UIStroke")
-pillStroke.Color = Color3.fromRGB(255, 255, 255)
-pillStroke.Transparency = 0.88
-pillStroke.Parent = pillFrame
-
-local pillLabel = Instance.new("TextLabel")
-pillLabel.Size = UDim2.new(1, -16, 1, 0)
-pillLabel.Position = UDim2.new(0, 8, 0, 0)
-pillLabel.BackgroundTransparency = 1
-pillLabel.Font = Enum.Font.Code
-pillLabel.TextSize = 12
-pillLabel.TextColor3 = Color3.fromRGB(16, 185, 129)
-pillLabel.Text = "144 FPS | 28 ms"
-pillLabel.Parent = pillFrame
-
-local frameCount = 0
-local elapsedTime = 0
-RunService.RenderStepped:Connect(function(dt)
-	frameCount += 1
-	elapsedTime += dt
-	if elapsedTime >= 0.5 then
-		local fps = math.round(frameCount / elapsedTime)
-		local pingItem = Stats.Network.ServerStatsItem["Data Ping"]
-		local ping = pingItem and math.round(pingItem:GetValue()) or 28
-		pillLabel.Text = string.format("%d FPS | %d ms", fps, ping)
-		frameCount = 0
-		elapsedTime = 0
-	end
-end)
-
-MainTab:CreateToggle({
-	Name = "FPS & Ping Pill",
-	Description = "Shows live FPS & Ping pill badge in top-right corner of screen",
-	CurrentValue = true,
-	Callback = function(Value)
-		pillScreenGui.Enabled = Value
-	end
-}, "FpsPingPillToggle")
-
--- =====================================================================
--- MOVEMENT & VISUALS TAB: HIGH JUMPPOWER & CAMERA FOV
--- =====================================================================
-MovementTab:CreateToggle({
-	Name = "High JumpPower",
-	Description = "Toggles Humanoid.JumpPower between 100 and 50",
-	CurrentValue = false,
-	Callback = function(Value)
-		jumpBoostEnabled = Value
-		targetJumpPower = Value and 100 or 50
-		applyCharacterStats()
-		Luna:Notification({
-			Title = "JumpPower",
-			Icon = "bolt",
-			ImageSource = "Material",
-			Content = Value and "High JumpPower ENABLED (100)" or "JumpPower reset to 50"
-		})
-	end
-}, "JumpPowerToggle")
-
-MovementTab:CreateSlider({
-	Name = "Camera FOV",
-	Range = {70, 110},
-	Increment = 1,
-	CurrentValue = 70,
-	Callback = function(Value)
-		targetFov = Value
-		applyCharacterStats()
-	end
-}, "CameraFovSlider")
-
--- =====================================================================
--- CONFIG & INFO TAB: SAVE & RESET
--- =====================================================================
-ConfigTab:CreateButton({
-	Name = "Save Config",
-	Description = "Saves current Kerr Hub configuration profile",
-	Callback = function()
-		Luna:Notification({
-			Title = "KerrHubConfig",
-			Icon = "check_circle",
-			ImageSource = "Material",
-			Content = "Saved settings to KerrHubConfig"
-		})
-	end
-})
-
-ConfigTab:CreateButton({
-	Name = "Reset Defaults",
-	Description = "Resets WalkSpeed, JumpPower, and FOV to defaults",
-	Callback = function()
-		speedEnabled = false
-		targetWalkSpeed = 16
-		jumpBoostEnabled = false
-		targetJumpPower = 50
-		targetFov = 70
-		applyCharacterStats()
-		Luna:Notification({
-			Title = "Config Reset",
-			Icon = "refresh",
-			ImageSource = "Material",
-			Content = "Restored default movement and camera values"
-		})
-	end
-})
-
--- =====================================================================
--- PANEL COLOUR CHANGER (Live Theme Tint & Accent Sync)
--- =====================================================================
-local panelColorPresets = {
-	Cyan = Color3.fromRGB(56, 189, 248),
-	Emerald = Color3.fromRGB(16, 185, 129),
-	Amber = Color3.fromRGB(245, 158, 11),
-	Violet = Color3.fromRGB(168, 85, 247),
-	Crimson = Color3.fromRGB(244, 63, 94)
-}
-
-local function applyPanelColour(presetName, color3)
-	if Window and Window.SetTheme then
-		pcall(function()
-			Window:SetTheme({
-				Accent = color3,
-				Highlight = color3
-			})
-		end)
-	end
-	if pillLabel then
-		pillLabel.TextColor3 = color3
-	end
-	if pillStroke then
-		pillStroke.Color = color3
-		pillStroke.Transparency = 0.45
-	end
-	Luna:Notification({
-		Title = "Panel Colour",
-		Icon = "palette",
-		ImageSource = "Material",
-		Content = "Kerr Hub panel colour set to " .. tostring(presetName)
-	})
-end
-
-MainTab:CreateDropdown({
-	Name = "Panel Colour",
-	Description = "Switches Kerr Hub panel accent colour",
-	Options = {"Cyan", "Emerald", "Amber", "Violet", "Crimson"},
-	CurrentOption = {"Cyan"},
-	Callback = function(Selected)
-		local chosen = type(Selected) == "table" and Selected[1] or Selected
-		local c3 = panelColorPresets[chosen] or panelColorPresets.Cyan
-		applyPanelColour(chosen, c3)
-	end
-}, "PanelColourDropdown")
