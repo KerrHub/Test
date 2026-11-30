@@ -1,4 +1,4 @@
--- Kerr Hub UI (Windows + Mobile Compatible + Custom GitHub Raw Background + Full Panel Colour Changer)
+-- Kerr Hub UI (Windows + Mobile Compatible + Custom GitHub Raw Background + Modern Tabs)
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -53,38 +53,23 @@ if existing then
 	existing:Destroy()
 end
 
--- Color Palette
+-- Color Palette (Dark Neon + Black Theme)
 local Theme = {
-	Background = Color3.fromRGB(18, 19, 24),
-	Panel = Color3.fromRGB(25, 27, 34),
-	PanelHover = Color3.fromRGB(32, 35, 44),
-	Accent = Color3.fromRGB(99, 102, 241),
-	AccentSoft = Color3.fromRGB(67, 56, 202),
-	Text = Color3.fromRGB(241, 245, 249),
+	Background = Color3.fromRGB(10, 11, 15),
+	Panel = Color3.fromRGB(16, 17, 23),
+	PanelHover = Color3.fromRGB(24, 26, 35),
+	TabActiveBg = Color3.fromRGB(34, 17, 29),
+	TabIdleBg = Color3.fromRGB(14, 15, 20),
+	Accent = Color3.fromRGB(236, 72, 153),
+	AccentSoft = Color3.fromRGB(157, 23, 77),
+	Text = Color3.fromRGB(244, 244, 246),
 	White = Color3.fromRGB(255, 255, 255),
-	Pink = Color3.fromRGB(244, 114, 182),
-	SubText = Color3.fromRGB(148, 163, 184),
-	Border = Color3.fromRGB(42, 46, 58),
-	ToggleOff = Color3.fromRGB(51, 65, 85),
-	GripBlack = Color3.fromRGB(0, 0, 0),
-}
-
-local PanelColorPresets = {
-	{ Name = "Black", Color = Color3.fromRGB(0, 0, 0) },
-	{ Name = "White", Color = Color3.fromRGB(255, 255, 255) },
-	{ Name = "Red", Color = Color3.fromRGB(239, 68, 68) },
-	{ Name = "Orange", Color = Color3.fromRGB(249, 115, 22) },
-	{ Name = "Yellow", Color = Color3.fromRGB(234, 179, 8) },
-	{ Name = "Green", Color = Color3.fromRGB(34, 197, 94) },
-	{ Name = "Cyan", Color = Color3.fromRGB(6, 182, 212) },
-	{ Name = "Blue", Color = Color3.fromRGB(59, 130, 246) },
-	{ Name = "Indigo", Color = Color3.fromRGB(99, 102, 241) },
-	{ Name = "Purple", Color = Color3.fromRGB(168, 85, 247) },
-	{ Name = "Pink", Color = Color3.fromRGB(244, 114, 182) },
-	{ Name = "Rose", Color = Color3.fromRGB(244, 63, 94) },
-	{ Name = "Brown", Color = Color3.fromRGB(120, 72, 48) },
-	{ Name = "Grey", Color = Color3.fromRGB(115, 115, 115) },
-	{ Name = "Slate", Color = Color3.fromRGB(18, 19, 24) },
+	Pink = Color3.fromRGB(255, 79, 173),
+	SubText = Color3.fromRGB(156, 163, 175),
+	Border = Color3.fromRGB(38, 41, 54),
+	ToggleOff = Color3.fromRGB(39, 42, 56),
+	GripNeon = Color3.fromRGB(255, 64, 162),
+	GripShadow = Color3.fromRGB(6, 6, 8),
 }
 
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -103,14 +88,6 @@ local function addStroke(instance, color, thickness)
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = instance
 	return stroke
-end
-
-local function getContrastingTextColor(color)
-	local luminance = (0.299 * color.R) + (0.587 * color.G) + (0.114 * color.B)
-	if luminance > 0.62 then
-		return Color3.fromRGB(15, 17, 23)
-	end
-	return Color3.fromRGB(255, 255, 255)
 end
 
 local function makeDraggable(dragHandle, targetFrame, canDragFn)
@@ -232,7 +209,7 @@ notifTint.Name = "NotifTint"
 notifTint.Size = UDim2.new(1, 0, 1, 0)
 notifTint.Position = UDim2.new(0, 0, 0, 0)
 notifTint.BackgroundColor3 = Theme.Background
-notifTint.BackgroundTransparency = 0.42
+notifTint.BackgroundTransparency = 0.45
 notifTint.BorderSizePixel = 0
 notifTint.ZIndex = 26
 notifTint.Parent = notifFrame
@@ -364,7 +341,7 @@ bgTint.Name = "BackgroundTint"
 bgTint.Size = UDim2.new(1, 0, 1, 0)
 bgTint.Position = UDim2.new(0, 0, 0, 0)
 bgTint.BackgroundColor3 = Theme.Background
-bgTint.BackgroundTransparency = 0.45
+bgTint.BackgroundTransparency = 0.48
 bgTint.BorderSizePixel = 0
 bgTint.ZIndex = 2
 bgTint.Parent = mainFrame
@@ -522,9 +499,9 @@ local toggleFloatBtn = Instance.new("TextButton")
 toggleFloatBtn.Name = "KerrFloatToggle"
 toggleFloatBtn.Size = UDim2.new(0, 50, 0, 50)
 toggleFloatBtn.Position = UDim2.new(0, 16, 0.5, -25)
-toggleFloatBtn.BackgroundColor3 = Theme.Accent
+toggleFloatBtn.BackgroundColor3 = Theme.Panel
 toggleFloatBtn.Text = "KH"
-toggleFloatBtn.TextColor3 = Theme.Text
+toggleFloatBtn.TextColor3 = Theme.Pink
 toggleFloatBtn.Font = Enum.Font.GothamBold
 toggleFloatBtn.TextSize = 15
 toggleFloatBtn.ZIndex = 15
@@ -552,29 +529,53 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Left Tab Bar (Main + Setting)
-local sidebarWidth = isMobile and 130 or 150
+-- Modern Aesthetic Left Tab Rail
+local sidebarWidth = isMobile and 142 or 166
 local sidebar = Instance.new("Frame")
 sidebar.Name = "Sidebar"
 sidebar.Size = UDim2.new(0, sidebarWidth, 1, -topBarHeight)
 sidebar.Position = UDim2.new(0, 0, 0, topBarHeight)
 sidebar.BackgroundColor3 = Theme.Panel
-sidebar.BackgroundTransparency = 0.2
+sidebar.BackgroundTransparency = 0.22
 sidebar.BorderSizePixel = 0
 sidebar.ZIndex = 4
 sidebar.Parent = mainFrame
 addCorner(sidebar, 12)
 
+local sidebarStroke = addStroke(sidebar, Theme.Border, 1)
+sidebarStroke.Transparency = 0.35
+
+local sidebarTitle = Instance.new("TextLabel")
+sidebarTitle.Name = "RailHeader"
+sidebarTitle.Size = UDim2.new(1, -20, 0, 22)
+sidebarTitle.Position = UDim2.new(0, 12, 0, 10)
+sidebarTitle.BackgroundTransparency = 1
+sidebarTitle.Text = "TABS"
+sidebarTitle.TextColor3 = Theme.Pink
+sidebarTitle.Font = Enum.Font.GothamBold
+sidebarTitle.TextSize = 11
+sidebarTitle.TextXAlignment = Enum.TextXAlignment.Left
+sidebarTitle.ZIndex = 5
+sidebarTitle.Parent = sidebar
+
+local sidebarListFrame = Instance.new("Frame")
+sidebarListFrame.Name = "TabButtonsContainer"
+sidebarListFrame.Size = UDim2.new(1, 0, 1, -38)
+sidebarListFrame.Position = UDim2.new(0, 0, 0, 36)
+sidebarListFrame.BackgroundTransparency = 1
+sidebarListFrame.ZIndex = 4
+sidebarListFrame.Parent = sidebar
+
 local sidebarList = Instance.new("UIListLayout")
 sidebarList.Padding = UDim.new(0, 8)
 sidebarList.SortOrder = Enum.SortOrder.LayoutOrder
-sidebarList.Parent = sidebar
+sidebarList.Parent = sidebarListFrame
 
 local sidebarPad = Instance.new("UIPadding")
-sidebarPad.PaddingTop = UDim.new(0, 12)
+sidebarPad.PaddingTop = UDim.new(0, 4)
 sidebarPad.PaddingLeft = UDim.new(0, 10)
 sidebarPad.PaddingRight = UDim.new(0, 10)
-sidebarPad.Parent = sidebar
+sidebarPad.Parent = sidebarListFrame
 
 -- Content Area
 local contentArea = Instance.new("Frame")
@@ -585,14 +586,21 @@ contentArea.BackgroundTransparency = 1
 contentArea.ZIndex = 4
 contentArea.Parent = mainFrame
 
--- Live Search Registry
+-- Live Search Registry + Tab State
 local searchableItems = {}
+local tabs = {}
+local activeTab = nil
 
-local function registerSearchable(instance, searchName)
-	table.insert(searchableItems, {
-		Instance = instance,
-		Keyword = string.lower(tostring(searchName or "")),
-	})
+local function refreshTabCounters()
+	for _, t in ipairs(tabs) do
+		local visibleCount = 0
+		for _, item in ipairs(t.Items) do
+			if item.Visible then
+				visibleCount += 1
+			end
+		end
+		t.CountLabel.Text = tostring(visibleCount) .. (visibleCount == 1 and " feature" or " features")
+	end
 end
 
 local function applySearchFilter()
@@ -604,27 +612,51 @@ local function applySearchFilter()
 			entry.Instance.Visible = false
 		end
 	end
+	refreshTabCounters()
 end
 
 searchBox:GetPropertyChangedSignal("Text"):Connect(applySearchFilter)
 searchBox.FocusLost:Connect(applySearchFilter)
 
--- Tab Factory
-local tabs = {}
-
-local function createTab(name)
+-- Modern Tab Factory (Pill Indicator + Clean Header Banner)
+local function createTab(name, subtitleText)
 	local tabBtn = Instance.new("TextButton")
 	tabBtn.Name = name .. "TabBtn"
-	tabBtn.Size = UDim2.new(1, 0, 0, 38)
-	tabBtn.BackgroundColor3 = Theme.Background
-	tabBtn.BackgroundTransparency = 0.2
-	tabBtn.Text = name
-	tabBtn.TextColor3 = Theme.SubText
-	tabBtn.Font = Enum.Font.GothamMedium
-	tabBtn.TextSize = 13
+	tabBtn.Size = UDim2.new(1, 0, 0, 40)
+	tabBtn.BackgroundColor3 = Theme.TabIdleBg
+	tabBtn.BackgroundTransparency = 0.25
+	tabBtn.Text = ""
+	tabBtn.AutoButtonColor = false
 	tabBtn.ZIndex = 5
-	tabBtn.Parent = sidebar
-	addCorner(tabBtn, 8)
+	tabBtn.Parent = sidebarListFrame
+	addCorner(tabBtn, 9)
+
+	local tabStroke = addStroke(tabBtn, Theme.Border, 1)
+	tabStroke.Transparency = 0.45
+
+	local pill = Instance.new("Frame")
+	pill.Name = "TabIndicator"
+	pill.Size = UDim2.new(0, 4, 0, 0)
+	pill.Position = UDim2.new(0, 6, 0.5, 0)
+	pill.AnchorPoint = Vector2.new(0, 0.5)
+	pill.BackgroundColor3 = Theme.Pink
+	pill.BorderSizePixel = 0
+	pill.ZIndex = 6
+	pill.Parent = tabBtn
+	addCorner(pill, 2)
+
+	local tabLabel = Instance.new("TextLabel")
+	tabLabel.Name = "TabText"
+	tabLabel.Size = UDim2.new(1, -24, 1, 0)
+	tabLabel.Position = UDim2.new(0, 17, 0, 0)
+	tabLabel.BackgroundTransparency = 1
+	tabLabel.Text = name
+	tabLabel.TextColor3 = Theme.SubText
+	tabLabel.Font = Enum.Font.GothamSemiBold
+	tabLabel.TextSize = 13
+	tabLabel.TextXAlignment = Enum.TextXAlignment.Left
+	tabLabel.ZIndex = 6
+	tabLabel.Parent = tabBtn
 
 	local page = Instance.new("ScrollingFrame")
 	page.Name = name .. "Page"
@@ -650,26 +682,120 @@ local function createTab(name)
 	pagePad.PaddingBottom = UDim.new(0, 36)
 	pagePad.Parent = page
 
-	local function activate()
-		for _, t in ipairs(tabs) do
-			t.Page.Visible = false
-			t.Button.BackgroundColor3 = Theme.Background
-			t.Button.TextColor3 = Theme.SubText
-		end
-		page.Visible = true
-		tabBtn.BackgroundColor3 = Theme.Accent
-		tabBtn.TextColor3 = Theme.Text
-		applySearchFilter()
-	end
+	-- Aesthetic Tab Header Banner
+	local headerCard = Instance.new("Frame")
+	headerCard.Name = "TabHeaderCard"
+	headerCard.Size = UDim2.new(1, 0, 0, 50)
+	headerCard.BackgroundColor3 = Theme.Panel
+	headerCard.BackgroundTransparency = 0.25
+	headerCard.LayoutOrder = 0
+	headerCard.ZIndex = 5
+	headerCard.Parent = page
+	addCorner(headerCard, 10)
 
-	tabBtn.MouseButton1Click:Connect(activate)
+	local headerStroke = addStroke(headerCard, Theme.Pink, 1)
+	headerStroke.Transparency = 0.55
+
+	local headerAccent = Instance.new("Frame")
+	headerAccent.Size = UDim2.new(0, 4, 1, -14)
+	headerAccent.Position = UDim2.new(0, 10, 0, 7)
+	headerAccent.BackgroundColor3 = Theme.Pink
+	headerAccent.BorderSizePixel = 0
+	headerAccent.ZIndex = 6
+	headerAccent.Parent = headerCard
+	addCorner(headerAccent, 2)
+
+	local headerTitle = Instance.new("TextLabel")
+	headerTitle.Size = UDim2.new(0.65, -24, 0, 20)
+	headerTitle.Position = UDim2.new(0, 22, 0, 7)
+	headerTitle.BackgroundTransparency = 1
+	headerTitle.Text = string.upper(name)
+	headerTitle.TextColor3 = Theme.White
+	headerTitle.Font = Enum.Font.GothamBold
+	headerTitle.TextSize = 13
+	headerTitle.TextXAlignment = Enum.TextXAlignment.Left
+	headerTitle.ZIndex = 6
+	headerTitle.Parent = headerCard
+
+	local headerSub = Instance.new("TextLabel")
+	headerSub.Size = UDim2.new(0.75, -24, 0, 16)
+	headerSub.Position = UDim2.new(0, 22, 0, 27)
+	headerSub.BackgroundTransparency = 1
+	headerSub.Text = subtitleText or (name .. " modules & controls")
+	headerSub.TextColor3 = Theme.SubText
+	headerSub.Font = Enum.Font.GothamMedium
+	headerSub.TextSize = 11
+	headerSub.TextXAlignment = Enum.TextXAlignment.Left
+	headerSub.TextTruncate = Enum.TextTruncate.AtEnd
+	headerSub.ZIndex = 6
+	headerSub.Parent = headerCard
+
+	local countLabel = Instance.new("TextLabel")
+	countLabel.Size = UDim2.new(0.28, -12, 1, 0)
+	countLabel.Position = UDim2.new(0.72, 0, 0, 0)
+	countLabel.BackgroundTransparency = 1
+	countLabel.Text = "0 features"
+	countLabel.TextColor3 = Theme.Pink
+	countLabel.Font = Enum.Font.GothamSemiBold
+	countLabel.TextSize = 11
+	countLabel.TextXAlignment = Enum.TextXAlignment.Right
+	countLabel.ZIndex = 6
+	countLabel.Parent = headerCard
 
 	local tabObj = {
 		Name = name,
 		Button = tabBtn,
 		Page = page,
-		Activate = activate,
+		Items = {},
+		CountLabel = countLabel,
+		NextOrder = 1,
 	}
+
+	local function activate()
+		activeTab = tabObj
+		for _, t in ipairs(tabs) do
+			local isSelected = (t == tabObj)
+			t.Page.Visible = isSelected
+			TweenService:Create(t.Button, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundColor3 = isSelected and Theme.TabActiveBg or Theme.TabIdleBg,
+				BackgroundTransparency = isSelected and 0.12 or 0.28,
+			}):Play()
+			TweenService:Create(t.Pill, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				Size = isSelected and UDim2.new(0, 4, 0, 22) or UDim2.new(0, 4, 0, 0),
+			}):Play()
+			t.Label.TextColor3 = isSelected and Theme.White or Theme.SubText
+			t.Label.Font = isSelected and Enum.Font.GothamBold or Enum.Font.GothamSemiBold
+			t.Stroke.Color = isSelected and Theme.Pink or Theme.Border
+			t.Stroke.Transparency = isSelected and 0.25 or 0.45
+		end
+		applySearchFilter()
+	end
+
+	tabObj.Pill = pill
+	tabObj.Label = tabLabel
+	tabObj.Stroke = tabStroke
+	tabObj.Activate = activate
+
+	tabBtn.MouseEnter:Connect(function()
+		if activeTab ~= tabObj then
+			TweenService:Create(tabBtn, TweenInfo.new(0.14), {
+				BackgroundColor3 = Theme.PanelHover,
+				BackgroundTransparency = 0.2,
+			}):Play()
+		end
+	end)
+
+	tabBtn.MouseLeave:Connect(function()
+		if activeTab ~= tabObj then
+			TweenService:Create(tabBtn, TweenInfo.new(0.14), {
+				BackgroundColor3 = Theme.TabIdleBg,
+				BackgroundTransparency = 0.28,
+			}):Play()
+		end
+	end)
+
+	tabBtn.MouseButton1Click:Connect(activate)
+
 	table.insert(tabs, tabObj)
 
 	if #tabs == 1 then
@@ -677,6 +803,14 @@ local function createTab(name)
 	end
 
 	return tabObj
+end
+
+local function attachItemToTab(tab, instance, labelText)
+	instance.LayoutOrder = tab.NextOrder
+	tab.NextOrder += 1
+	table.insert(tab.Items, instance)
+	registerSearchable(instance, labelText)
+	refreshTabCounters()
 end
 
 -- Component Builders
@@ -706,7 +840,7 @@ local function addButton(tab, labelText, callback)
 		end
 	end)
 
-	registerSearchable(btn, labelText)
+	attachItemToTab(tab, btn, labelText)
 	return btn
 end
 
@@ -768,7 +902,7 @@ local function addToggle(tab, labelText, defaultState, callback)
 		setState(not state, true)
 	end)
 
-	registerSearchable(row, labelText)
+	attachItemToTab(tab, row, labelText)
 	return {
 		Set = function(val) setState(val, true) end,
 		Get = function() return state end
@@ -861,135 +995,12 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 		end
 	end)
 
-	registerSearchable(container, labelText)
-	return {
-		SetValue = function(newVal)
-			currentVal = math.clamp(math.floor(newVal + 0.5), minVal, maxVal)
-			local ratio = (currentVal - minVal) / math.max(maxVal - minVal, 1)
-			fill.Size = UDim2.new(ratio, 0, 1, 0)
-			valueLbl.Text = tostring(currentVal)
-		end,
-		GetValue = function()
-			return currentVal
-		end,
-	}
-end
-
-local function addPanelColourChanger(tab)
-	local card = Instance.new("Frame")
-	card.Name = "PanelColourChangerCard"
-	card.Size = UDim2.new(1, 0, 0, 186)
-	card.BackgroundColor3 = Theme.Panel
-	card.BackgroundTransparency = 0.22
-	card.ZIndex = 5
-	card.Parent = tab.Page
-	addCorner(card, 8)
-	addStroke(card, Theme.Border, 1)
-
-	local header = Instance.new("TextLabel")
-	header.Size = UDim2.new(0.55, 0, 0, 24)
-	header.Position = UDim2.new(0, 14, 0, 8)
-	header.BackgroundTransparency = 1
-	header.Text = "Panel Colour Changer"
-	header.TextColor3 = Theme.Text
-	header.Font = Enum.Font.GothamBold
-	header.TextSize = 13
-	header.TextXAlignment = Enum.TextXAlignment.Left
-	header.ZIndex = 6
-	header.Parent = card
-
-	local activeColorLbl = Instance.new("TextLabel")
-	activeColorLbl.Size = UDim2.new(0.45, -14, 0, 24)
-	activeColorLbl.Position = UDim2.new(0.55, 0, 0, 8)
-	activeColorLbl.BackgroundTransparency = 1
-	activeColorLbl.Text = "Slate (18, 19, 24)"
-	activeColorLbl.TextColor3 = Theme.Pink
-	activeColorLbl.Font = Enum.Font.GothamBold
-	activeColorLbl.TextSize = 11
-	activeColorLbl.TextXAlignment = Enum.TextXAlignment.Right
-	activeColorLbl.ZIndex = 6
-	activeColorLbl.Parent = card
-
-	local gridScroll = Instance.new("ScrollingFrame")
-	gridScroll.Name = "ColorPaletteGrid"
-	gridScroll.Size = UDim2.new(1, -28, 0, 138)
-	gridScroll.Position = UDim2.new(0, 14, 0, 38)
-	gridScroll.BackgroundTransparency = 1
-	gridScroll.ScrollBarThickness = isMobile and 5 or 3
-	gridScroll.ScrollBarImageColor3 = Theme.Pink
-	gridScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	gridScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	gridScroll.ZIndex = 6
-	gridScroll.Parent = card
-
-	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellSize = UDim2.new(0, 96, 0, 30)
-	gridLayout.CellPadding = UDim2.new(0, 8, 0, 8)
-	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	gridLayout.Parent = gridScroll
-
-	local redSlider, greenSlider, blueSlider
-
-	local function applyPanelColor(color, labelText, syncSliders)
-		local r = math.clamp(math.floor(color.R * 255 + 0.5), 0, 255)
-		local g = math.clamp(math.floor(color.G * 255 + 0.5), 0, 255)
-		local b = math.clamp(math.floor(color.B * 255 + 0.5), 0, 255)
-		local finalColor = Color3.fromRGB(r, g, b)
-
-		mainFrame.BackgroundColor3 = finalColor
-		bgTint.BackgroundColor3 = finalColor
-
-		if labelText then
-			activeColorLbl.Text = string.format("%s (%d, %d, %d)", labelText, r, g, b)
-		else
-			activeColorLbl.Text = string.format("Custom (%d, %d, %d)", r, g, b)
-		end
-
-		if syncSliders and redSlider and greenSlider and blueSlider then
-			redSlider.SetValue(r)
-			greenSlider.SetValue(g)
-			blueSlider.SetValue(b)
-		end
-	end
-
-	for idx, preset in ipairs(PanelColorPresets) do
-		local swatchBtn = Instance.new("TextButton")
-		swatchBtn.Name = preset.Name .. "ColorBtn"
-		swatchBtn.LayoutOrder = idx
-		swatchBtn.BackgroundColor3 = preset.Color
-		swatchBtn.Text = preset.Name
-		swatchBtn.TextColor3 = getContrastingTextColor(preset.Color)
-		swatchBtn.Font = Enum.Font.GothamBold
-		swatchBtn.TextSize = 11
-		swatchBtn.ZIndex = 7
-		swatchBtn.Parent = gridScroll
-		addCorner(swatchBtn, 6)
-		addStroke(swatchBtn, Theme.Border, 1)
-
-		swatchBtn.MouseButton1Click:Connect(function()
-			applyPanelColor(preset.Color, preset.Name, true)
-			notify("Panel colour: " .. preset.Name, "PANEL COLOUR")
-		end)
-	end
-
-	redSlider = addSlider(tab, "Custom Panel Red", 0, 255, 18, function(val)
-		applyPanelColor(Color3.fromRGB(val, greenSlider.GetValue(), blueSlider.GetValue()), nil, false)
-	end)
-
-	greenSlider = addSlider(tab, "Custom Panel Green", 0, 255, 19, function(val)
-		applyPanelColor(Color3.fromRGB(redSlider.GetValue(), val, blueSlider.GetValue()), nil, false)
-	end)
-
-	blueSlider = addSlider(tab, "Custom Panel Blue", 0, 255, 24, function(val)
-		applyPanelColor(Color3.fromRGB(redSlider.GetValue(), greenSlider.GetValue(), val), nil, false)
-	end)
-
-	registerSearchable(card, "Panel Colour Changer Custom Colour Palette RGB")
+	attachItemToTab(tab, container, labelText)
 end
 
 -- Tabs ("Main" and "Setting")
-local mainTab = createTab("Main")
-local settingTab = createTab("Setting")
+local mainTab = createTab("Main", "Core utilities, movement & server actions")
+local settingTab = createTab("Setting", "Visual appearance, layout & quick toggle")
 
 addButton(mainTab, "Test Notification", function()
 	notify("Kerr Hub action triggered!", "KERR HUB")
@@ -1020,10 +1031,8 @@ addButton(mainTab, "Rejoin Server", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end)
 
--- Setting Tab Controls (Panel Colour Changer + Custom RGB + UI Settings)
-addPanelColourChanger(settingTab)
-
-addSlider(settingTab, "Background Opacity", 0, 90, 45, function(val)
+-- Setting Tab Controls
+addSlider(settingTab, "Background Opacity", 0, 90, 48, function(val)
 	bgTint.BackgroundTransparency = math.clamp(val / 100, 0, 0.9)
 end)
 
@@ -1041,23 +1050,23 @@ addButton(settingTab, "Reset Panel Size", function()
 	notify("Panel size reset", "SETTINGS")
 end)
 
--- Bottom-Right Resize Grip (Black, No Border, Mouse & Touch)
+-- Bottom-Right Resize Grip (No Black Round Box, No Border, Dark Neon Style)
 local handleSize = isMobile and 30 or 24
 local resizeHandle = Instance.new("TextButton")
 resizeHandle.Name = "ResizeHandle"
 resizeHandle.Size = UDim2.new(0, handleSize, 0, handleSize)
-resizeHandle.Position = UDim2.new(1, -handleSize, 1, -handleSize)
-resizeHandle.BackgroundColor3 = Theme.GripBlack
-resizeHandle.BackgroundTransparency = 0
+resizeHandle.Position = UDim2.new(1, -handleSize - 2, 1, -handleSize - 2)
+resizeHandle.BackgroundTransparency = 1
 resizeHandle.BorderSizePixel = 0
 resizeHandle.Text = "◢"
-resizeHandle.TextColor3 = Theme.White
+resizeHandle.TextColor3 = Theme.GripNeon
+resizeHandle.TextStrokeColor3 = Theme.GripShadow
+resizeHandle.TextStrokeTransparency = 0.15
 resizeHandle.Font = Enum.Font.GothamBold
-resizeHandle.TextSize = isMobile and 16 or 14
+resizeHandle.TextSize = isMobile and 17 or 15
 resizeHandle.AutoButtonColor = false
 resizeHandle.ZIndex = 10
 resizeHandle.Parent = mainFrame
-addCorner(resizeHandle, 6)
 
 local resizeInput = nil
 local resizeStartPos = nil
