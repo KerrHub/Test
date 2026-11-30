@@ -1,4 +1,6 @@
--- Kerr Hub UI (Large Panel + Bottom-Right Resize + Mobile Top-Right / PC Top-Center Notification)
+-- Kerr Hub UI (Windows + Mobile Compatible)
+-- Features: White "Kerr" + Pink "Hub" title, no close X button, sidebar + top-right Settings gear icon,
+-- live search bar, large panel, bottom-right resize handle, and mobile top-right / PC top-center notifications.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -56,13 +58,16 @@ local Theme = {
 	Background = Color3.fromRGB(18, 19, 24),
 	Panel = Color3.fromRGB(25, 27, 34),
 	PanelHover = Color3.fromRGB(32, 35, 44),
+	InputBg = Color3.fromRGB(14, 15, 20),
 	Accent = Color3.fromRGB(99, 102, 241),
 	AccentSoft = Color3.fromRGB(67, 56, 202),
 	Text = Color3.fromRGB(241, 245, 249),
+	White = Color3.fromRGB(255, 255, 255),
+	Pink = Color3.fromRGB(244, 114, 182),
 	SubText = Color3.fromRGB(148, 163, 184),
 	Border = Color3.fromRGB(42, 46, 58),
 	ToggleOff = Color3.fromRGB(51, 65, 85),
-	ResizeGrip = Color3.fromRGB(129, 140, 248),
+	ResizeGrip = Color3.fromRGB(244, 114, 182),
 }
 
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -147,10 +152,10 @@ notifFrame.AnchorPoint = isMobile and Vector2.new(1, 0) or Vector2.new(0.5, 0)
 notifFrame.Size = isMobile and UDim2.new(0, 260, 0, 44) or UDim2.new(0, 310, 0, 46)
 notifFrame.Position = notifHiddenPos
 notifFrame.BackgroundColor3 = Theme.Panel
-notifFrame.ZIndex = 20
+notifFrame.ZIndex = 25
 notifFrame.Parent = screenGui
 addCorner(notifFrame, 8)
-addStroke(notifFrame, Theme.Accent, 1.2)
+addStroke(notifFrame, Theme.Pink, 1.2)
 
 local notifLabel = Instance.new("TextLabel")
 notifLabel.Size = UDim2.new(1, -20, 1, 0)
@@ -161,7 +166,7 @@ notifLabel.TextColor3 = Theme.Text
 notifLabel.Font = Enum.Font.GothamMedium
 notifLabel.TextSize = 13
 notifLabel.TextXAlignment = isMobile and Enum.TextXAlignment.Right or Enum.TextXAlignment.Center
-notifLabel.ZIndex = 21
+notifLabel.ZIndex = 26
 notifLabel.Parent = notifFrame
 
 local notifToken = 0
@@ -184,12 +189,14 @@ local function notify(message)
 end
 
 -- Large Default Panel Dimensions
-local currentWidth = isMobile and 620 or 760
-local currentHeight = isMobile and 410 or 490
-local minWidth = isMobile and 420 or 480
-local minHeight = isMobile and 280 or 320
-local maxWidth = 1150
-local maxHeight = 820
+local defaultWidth = isMobile and 640 or 780
+local defaultHeight = isMobile and 420 or 500
+local currentWidth = defaultWidth
+local currentHeight = defaultHeight
+local minWidth = isMobile and 440 or 500
+local minHeight = isMobile and 290 or 330
+local maxWidth = 1180
+local maxHeight = 840
 
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainWindow"
@@ -218,13 +225,14 @@ if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
 end
 
--- Top Bar
-local topBarHeight = 46
+-- Top Bar (No Close X button; includes Search Bar + Top-Right Settings Gear + Minimize)
+local topBarHeight = 48
 local topBar = Instance.new("Frame")
 topBar.Name = "TopBar"
 topBar.Size = UDim2.new(1, 0, 0, topBarHeight)
 topBar.BackgroundColor3 = Theme.Panel
 topBar.BorderSizePixel = 0
+topBar.ZIndex = 4
 topBar.Parent = mainFrame
 addCorner(topBar, 12)
 
@@ -233,65 +241,144 @@ topBarCover.Size = UDim2.new(1, 0, 0, 12)
 topBarCover.Position = UDim2.new(0, 0, 1, -12)
 topBarCover.BackgroundColor3 = Theme.Panel
 topBarCover.BorderSizePixel = 0
+topBarCover.ZIndex = 4
 topBarCover.Parent = topBar
 
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(0, 140, 1, 0)
-titleLabel.Position = UDim2.new(0, 16, 0, 0)
-titleLabel.BackgroundTransparency = 1
-titleLabel.Text = "KERR HUB"
-titleLabel.TextColor3 = Theme.Text
-titleLabel.Font = Enum.Font.GothamBold
-titleLabel.TextSize = 16
-titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-titleLabel.Parent = topBar
+-- Title: White "Kerr" + Pink "Hub"
+local titleContainer = Instance.new("Frame")
+titleContainer.Name = "TitleContainer"
+titleContainer.Size = UDim2.new(0, 130, 1, 0)
+titleContainer.Position = UDim2.new(0, 16, 0, 0)
+titleContainer.BackgroundTransparency = 1
+titleContainer.ZIndex = 5
+titleContainer.Parent = topBar
 
-local badgeLabel = Instance.new("TextLabel")
-badgeLabel.Size = UDim2.new(0, 96, 0, 22)
-badgeLabel.Position = UDim2.new(0, 118, 0.5, -11)
-badgeLabel.BackgroundColor3 = Theme.AccentSoft
-badgeLabel.Text = isMobile and "MOBILE" or "DESKTOP"
-badgeLabel.TextColor3 = Theme.Text
-badgeLabel.Font = Enum.Font.GothamBold
-badgeLabel.TextSize = 10
-badgeLabel.Parent = topBar
-addCorner(badgeLabel, 6)
+local titleList = Instance.new("UIListLayout")
+titleList.FillDirection = Enum.FillDirection.Horizontal
+titleList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+titleList.VerticalAlignment = Enum.VerticalAlignment.Center
+titleList.Padding = UDim.new(0, 5)
+titleList.SortOrder = Enum.SortOrder.LayoutOrder
+titleList.Parent = titleContainer
+
+local kerrLabel = Instance.new("TextLabel")
+kerrLabel.Name = "KerrPart"
+kerrLabel.AutomaticSize = Enum.AutomaticSize.XY
+kerrLabel.BackgroundTransparency = 1
+kerrLabel.Text = "Kerr"
+kerrLabel.TextColor3 = Theme.White
+kerrLabel.Font = Enum.Font.GothamBold
+kerrLabel.TextSize = 17
+kerrLabel.LayoutOrder = 1
+kerrLabel.ZIndex = 5
+kerrLabel.Parent = titleContainer
+
+local hubLabel = Instance.new("TextLabel")
+hubLabel.Name = "HubPart"
+hubLabel.AutomaticSize = Enum.AutomaticSize.XY
+hubLabel.BackgroundTransparency = 1
+hubLabel.Text = "Hub"
+hubLabel.TextColor3 = Theme.Pink
+hubLabel.Font = Enum.Font.GothamBold
+hubLabel.TextSize = 17
+hubLabel.LayoutOrder = 2
+hubLabel.ZIndex = 5
+hubLabel.Parent = titleContainer
+
+-- Top-Right Controls: Search Bar + Settings Icon + Minimize (-)
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Name = "MinimizeBtn"
+minimizeBtn.Size = UDim2.new(0, 30, 0, 30)
+minimizeBtn.Position = UDim2.new(1, -38, 0.5, -15)
+minimizeBtn.BackgroundColor3 = Theme.PanelHover
+minimizeBtn.Text = "-"
+minimizeBtn.TextColor3 = Theme.Text
+minimizeBtn.Font = Enum.Font.GothamBold
+minimizeBtn.TextSize = 16
+minimizeBtn.ZIndex = 5
+minimizeBtn.Parent = topBar
+addCorner(minimizeBtn, 6)
+addStroke(minimizeBtn, Theme.Border, 1)
+
+local topSettingsBtn = Instance.new("TextButton")
+topSettingsBtn.Name = "TopSettingsBtn"
+topSettingsBtn.Size = UDim2.new(0, 30, 0, 30)
+topSettingsBtn.Position = UDim2.new(1, -74, 0.5, -15)
+topSettingsBtn.BackgroundColor3 = Theme.PanelHover
+topSettingsBtn.Text = "⚙"
+topSettingsBtn.TextColor3 = Theme.Pink
+topSettingsBtn.Font = Enum.Font.GothamBold
+topSettingsBtn.TextSize = 15
+topSettingsBtn.ZIndex = 5
+topSettingsBtn.Parent = topBar
+addCorner(topSettingsBtn, 6)
+addStroke(topSettingsBtn, Theme.Border, 1)
+
+local searchWidth = isMobile and 165 or 220
+local searchBoxHolder = Instance.new("Frame")
+searchBoxHolder.Name = "SearchBoxHolder"
+searchBoxHolder.Size = UDim2.new(0, searchWidth, 0, 30)
+searchBoxHolder.Position = UDim2.new(1, -(82 + searchWidth), 0.5, -15)
+searchBoxHolder.BackgroundColor3 = Theme.InputBg
+searchBoxHolder.ZIndex = 5
+searchBoxHolder.Parent = topBar
+addCorner(searchBoxHolder, 7)
+addStroke(searchBoxHolder, Theme.Border, 1)
+
+local searchIcon = Instance.new("TextLabel")
+searchIcon.Size = UDim2.new(0, 24, 1, 0)
+searchIcon.Position = UDim2.new(0, 2, 0, 0)
+searchIcon.BackgroundTransparency = 1
+searchIcon.Text = "🔍"
+searchIcon.TextColor3 = Theme.SubText
+searchIcon.Font = Enum.Font.Gotham
+searchIcon.TextSize = 12
+searchIcon.ZIndex = 6
+searchIcon.Parent = searchBoxHolder
+
+local searchInput = Instance.new("TextBox")
+searchInput.Name = "LiveSearchInput"
+searchInput.Size = UDim2.new(1, -50, 1, 0)
+searchInput.Position = UDim2.new(0, 26, 0, 0)
+searchInput.BackgroundTransparency = 1
+searchInput.ClearTextOnFocus = false
+searchInput.PlaceholderText = "Search features..."
+searchInput.PlaceholderColor3 = Theme.SubText
+searchInput.Text = ""
+searchInput.TextColor3 = Theme.Text
+searchInput.Font = Enum.Font.GothamMedium
+searchInput.TextSize = 12
+searchInput.TextXAlignment = Enum.TextXAlignment.Left
+searchInput.ZIndex = 6
+searchInput.Parent = searchBoxHolder
+
+local clearSearchBtn = Instance.new("TextButton")
+clearSearchBtn.Name = "ClearSearchBtn"
+clearSearchBtn.Size = UDim2.new(0, 20, 0, 20)
+clearSearchBtn.Position = UDim2.new(1, -22, 0.5, -10)
+clearSearchBtn.BackgroundTransparency = 1
+clearSearchBtn.Text = "×"
+clearSearchBtn.TextColor3 = Theme.SubText
+clearSearchBtn.Font = Enum.Font.GothamBold
+clearSearchBtn.TextSize = 14
+clearSearchBtn.Visible = false
+clearSearchBtn.ZIndex = 6
+clearSearchBtn.Parent = searchBoxHolder
 
 local sizeLabel = Instance.new("TextLabel")
 sizeLabel.Name = "SizeIndicator"
-sizeLabel.Size = UDim2.new(0, 120, 1, 0)
-sizeLabel.Position = UDim2.new(1, -210, 0, 0)
+sizeLabel.Size = UDim2.new(0, 90, 1, 0)
+sizeLabel.Position = UDim2.new(1, -(178 + searchWidth), 0, 0)
 sizeLabel.BackgroundTransparency = 1
 sizeLabel.Text = string.format("%dx%d", currentWidth, currentHeight)
 sizeLabel.TextColor3 = Theme.SubText
 sizeLabel.Font = Enum.Font.GothamMedium
 sizeLabel.TextSize = 11
 sizeLabel.TextXAlignment = Enum.TextXAlignment.Right
+sizeLabel.Visible = not isMobile
+sizeLabel.ZIndex = 5
 sizeLabel.Parent = topBar
 
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 30, 0, 30)
-closeBtn.Position = UDim2.new(1, -38, 0.5, -15)
-closeBtn.BackgroundColor3 = Theme.PanelHover
-closeBtn.Text = "X"
-closeBtn.TextColor3 = Theme.Text
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 13
-closeBtn.Parent = topBar
-addCorner(closeBtn, 6)
-
-local minimizeBtn = Instance.new("TextButton")
-minimizeBtn.Size = UDim2.new(0, 30, 0, 30)
-minimizeBtn.Position = UDim2.new(1, -74, 0.5, -15)
-minimizeBtn.BackgroundColor3 = Theme.PanelHover
-minimizeBtn.Text = "-"
-minimizeBtn.TextColor3 = Theme.Text
-minimizeBtn.Font = Enum.Font.GothamBold
-minimizeBtn.TextSize = 16
-minimizeBtn.Parent = topBar
-addCorner(minimizeBtn, 6)
-
--- Resize state shared so dragging the top bar doesn't conflict with resizing
 local resizing = false
 makeDraggable(topBar, mainFrame, function()
 	return not resizing
@@ -310,7 +397,7 @@ toggleFloatBtn.TextSize = 15
 toggleFloatBtn.ZIndex = 15
 toggleFloatBtn.Parent = screenGui
 addCorner(toggleFloatBtn, 25)
-addStroke(toggleFloatBtn, Theme.Text, 1.5)
+addStroke(toggleFloatBtn, Theme.Pink, 1.5)
 makeDraggable(toggleFloatBtn, toggleFloatBtn)
 
 local function setHubVisible(visible)
@@ -325,10 +412,6 @@ minimizeBtn.MouseButton1Click:Connect(function()
 	setHubVisible(false)
 end)
 
-closeBtn.MouseButton1Click:Connect(function()
-	screenGui:Destroy()
-end)
-
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
 	if input.KeyCode == Enum.KeyCode.RightShift and screenGui.Parent then
@@ -336,104 +419,193 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Left Sidebar
-local sidebarWidth = isMobile and 140 or 165
+-- Left Sidebar (No category tabs; Settings gear icon anchored at bottom)
+local sidebarWidth = isMobile and 64 or 72
 local sidebar = Instance.new("Frame")
 sidebar.Name = "Sidebar"
 sidebar.Size = UDim2.new(0, sidebarWidth, 1, -topBarHeight)
 sidebar.Position = UDim2.new(0, 0, 0, topBarHeight)
 sidebar.BackgroundColor3 = Theme.Panel
 sidebar.BorderSizePixel = 0
+sidebar.ZIndex = 3
 sidebar.Parent = mainFrame
 addCorner(sidebar, 12)
 
-local sidebarList = Instance.new("UIListLayout")
-sidebarList.Padding = UDim.new(0, 8)
-sidebarList.SortOrder = Enum.SortOrder.LayoutOrder
-sidebarList.Parent = sidebar
+local sidebarCover = Instance.new("Frame")
+sidebarCover.Size = UDim2.new(1, 0, 0, 12)
+sidebarCover.Position = UDim2.new(0, 0, 0, 0)
+sidebarCover.BackgroundColor3 = Theme.Panel
+sidebarCover.BorderSizePixel = 0
+sidebarCover.ZIndex = 3
+sidebarCover.Parent = sidebar
 
-local sidebarPad = Instance.new("UIPadding")
-sidebarPad.PaddingTop = UDim.new(0, 12)
-sidebarPad.PaddingLeft = UDim.new(0, 10)
-sidebarPad.PaddingRight = UDim.new(0, 10)
-sidebarPad.Parent = sidebar
+local homeTabBtn = Instance.new("TextButton")
+homeTabBtn.Name = "HomeBtn"
+homeTabBtn.Size = UDim2.new(0, 44, 0, 44)
+homeTabBtn.Position = UDim2.new(0.5, -22, 0, 14)
+homeTabBtn.BackgroundColor3 = Theme.Accent
+homeTabBtn.Text = "⌂"
+homeTabBtn.TextColor3 = Theme.White
+homeTabBtn.Font = Enum.Font.GothamBold
+homeTabBtn.TextSize = 18
+homeTabBtn.ZIndex = 4
+homeTabBtn.Parent = sidebar
+addCorner(homeTabBtn, 10)
 
--- Content Area
+local sidebarSettingsBtn = Instance.new("TextButton")
+sidebarSettingsBtn.Name = "SidebarSettingsBtn"
+sidebarSettingsBtn.Size = UDim2.new(0, 44, 0, 44)
+sidebarSettingsBtn.Position = UDim2.new(0.5, -22, 1, -58)
+sidebarSettingsBtn.BackgroundColor3 = Theme.Background
+sidebarSettingsBtn.Text = "⚙"
+sidebarSettingsBtn.TextColor3 = Theme.Pink
+sidebarSettingsBtn.Font = Enum.Font.GothamBold
+sidebarSettingsBtn.TextSize = 20
+sidebarSettingsBtn.ZIndex = 4
+sidebarSettingsBtn.Parent = sidebar
+addCorner(sidebarSettingsBtn, 10)
+addStroke(sidebarSettingsBtn, Theme.Border, 1)
+
+-- Content Area (Main Features Page + Settings Page)
 local contentArea = Instance.new("Frame")
 contentArea.Name = "ContentArea"
 contentArea.Size = UDim2.new(1, -sidebarWidth, 1, -topBarHeight)
 contentArea.Position = UDim2.new(0, sidebarWidth, 0, topBarHeight)
 contentArea.BackgroundTransparency = 1
+contentArea.ZIndex = 2
 contentArea.Parent = mainFrame
 
--- Tab Factory
-local tabs = {}
+local featuresPage = Instance.new("ScrollingFrame")
+featuresPage.Name = "FeaturesPage"
+featuresPage.Size = UDim2.new(1, 0, 1, 0)
+featuresPage.BackgroundTransparency = 1
+featuresPage.ScrollBarThickness = isMobile and 6 or 4
+featuresPage.ScrollBarImageColor3 = Theme.Pink
+featuresPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+featuresPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+featuresPage.Visible = true
+featuresPage.ZIndex = 2
+featuresPage.Parent = contentArea
 
-local function createTab(name)
-	local tabBtn = Instance.new("TextButton")
-	tabBtn.Name = name .. "TabBtn"
-	tabBtn.Size = UDim2.new(1, 0, 0, 38)
-	tabBtn.BackgroundColor3 = Theme.Background
-	tabBtn.Text = name
-	tabBtn.TextColor3 = Theme.SubText
-	tabBtn.Font = Enum.Font.GothamMedium
-	tabBtn.TextSize = 13
-	tabBtn.Parent = sidebar
-	addCorner(tabBtn, 8)
+local featuresList = Instance.new("UIListLayout")
+featuresList.Padding = UDim.new(0, 10)
+featuresList.SortOrder = Enum.SortOrder.LayoutOrder
+featuresList.Parent = featuresPage
 
-	local page = Instance.new("ScrollingFrame")
-	page.Name = name .. "Page"
-	page.Size = UDim2.new(1, 0, 1, 0)
-	page.BackgroundTransparency = 1
-	page.ScrollBarThickness = isMobile and 6 or 4
-	page.ScrollBarImageColor3 = Theme.Accent
-	page.CanvasSize = UDim2.new(0, 0, 0, 0)
-	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	page.Visible = false
-	page.Parent = contentArea
+local featuresPad = Instance.new("UIPadding")
+featuresPad.PaddingTop = UDim.new(0, 12)
+featuresPad.PaddingLeft = UDim.new(0, 14)
+featuresPad.PaddingRight = UDim.new(0, 14)
+featuresPad.PaddingBottom = UDim.new(0, 34)
+featuresPad.Parent = featuresPage
 
-	local pageList = Instance.new("UIListLayout")
-	pageList.Padding = UDim.new(0, 10)
-	pageList.SortOrder = Enum.SortOrder.LayoutOrder
-	pageList.Parent = page
+local noResultsLabel = Instance.new("TextLabel")
+noResultsLabel.Name = "NoSearchResults"
+noResultsLabel.Size = UDim2.new(1, 0, 0, 48)
+noResultsLabel.BackgroundColor3 = Theme.Panel
+noResultsLabel.Text = "No matching features found."
+noResultsLabel.TextColor3 = Theme.SubText
+noResultsLabel.Font = Enum.Font.GothamMedium
+noResultsLabel.TextSize = 13
+noResultsLabel.Visible = false
+noResultsLabel.LayoutOrder = 9999
+noResultsLabel.ZIndex = 3
+noResultsLabel.Parent = featuresPage
+addCorner(noResultsLabel, 8)
+addStroke(noResultsLabel, Theme.Border, 1)
 
-	local pagePad = Instance.new("UIPadding")
-	pagePad.PaddingTop = UDim.new(0, 12)
-	pagePad.PaddingLeft = UDim.new(0, 14)
-	pagePad.PaddingRight = UDim.new(0, 14)
-	pagePad.PaddingBottom = UDim.new(0, 32)
-	pagePad.Parent = page
+local settingsPage = Instance.new("ScrollingFrame")
+settingsPage.Name = "SettingsPage"
+settingsPage.Size = UDim2.new(1, 0, 1, 0)
+settingsPage.BackgroundTransparency = 1
+settingsPage.ScrollBarThickness = isMobile and 6 or 4
+settingsPage.ScrollBarImageColor3 = Theme.Pink
+settingsPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+settingsPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+settingsPage.Visible = false
+settingsPage.ZIndex = 2
+settingsPage.Parent = contentArea
 
-	local function activate()
-		for _, t in ipairs(tabs) do
-			t.Page.Visible = false
-			t.Button.BackgroundColor3 = Theme.Background
-			t.Button.TextColor3 = Theme.SubText
-		end
-		page.Visible = true
-		tabBtn.BackgroundColor3 = Theme.Accent
-		tabBtn.TextColor3 = Theme.Text
-	end
+local settingsList = Instance.new("UIListLayout")
+settingsList.Padding = UDim.new(0, 10)
+settingsList.SortOrder = Enum.SortOrder.LayoutOrder
+settingsList.Parent = settingsPage
 
-	tabBtn.MouseButton1Click:Connect(activate)
+local settingsPad = Instance.new("UIPadding")
+settingsPad.PaddingTop = UDim.new(0, 12)
+settingsPad.PaddingLeft = UDim.new(0, 14)
+settingsPad.PaddingRight = UDim.new(0, 14)
+settingsPad.PaddingBottom = UDim.new(0, 34)
+settingsPad.Parent = settingsPage
 
-	local tabObj = {
-		Name = name,
-		Button = tabBtn,
-		Page = page,
-		Activate = activate,
-	}
-	table.insert(tabs, tabObj)
+local settingsOpen = false
+local function setSettingsMode(open)
+	settingsOpen = open
+	featuresPage.Visible = not open
+	settingsPage.Visible = open
 
-	if #tabs == 1 then
-		activate()
-	end
+	homeTabBtn.BackgroundColor3 = open and Theme.Background or Theme.Accent
+	homeTabBtn.TextColor3 = open and Theme.SubText or Theme.White
 
-	return tabObj
+	sidebarSettingsBtn.BackgroundColor3 = open and Theme.AccentSoft or Theme.Background
+	topSettingsBtn.BackgroundColor3 = open and Theme.AccentSoft or Theme.PanelHover
 end
 
--- Component Builders
-local function addButton(tab, labelText, callback)
+homeTabBtn.MouseButton1Click:Connect(function()
+	setSettingsMode(false)
+end)
+
+sidebarSettingsBtn.MouseButton1Click:Connect(function()
+	setSettingsMode(not settingsOpen)
+end)
+
+topSettingsBtn.MouseButton1Click:Connect(function()
+	setSettingsMode(not settingsOpen)
+end)
+
+-- Track searchable controls
+local searchableItems = {}
+
+local function registerSearchable(instance, searchText)
+	table.insert(searchableItems, {
+		Instance = instance,
+		Keywords = string.lower(searchText or ""),
+	})
+end
+
+local function applyLiveSearch(query)
+	local clean = string.lower((query:gsub("^%s+", ""):gsub("%s+$", "")))
+	clearSearchBtn.Visible = (#query > 0)
+
+	if clean ~= "" and settingsOpen then
+		setSettingsMode(false)
+	end
+
+	local visibleCount = 0
+	for _, item in ipairs(searchableItems) do
+		if item.Instance and item.Instance.Parent then
+			local matched = (clean == "") or string.find(item.Keywords, clean, 1, true) ~= nil
+			item.Instance.Visible = matched
+			if matched then
+				visibleCount += 1
+			end
+		end
+	end
+
+	noResultsLabel.Visible = (clean ~= "" and visibleCount == 0)
+end
+
+searchInput:GetPropertyChangedSignal("Text"):Connect(function()
+	applyLiveSearch(searchInput.Text)
+end)
+
+clearSearchBtn.MouseButton1Click:Connect(function()
+	searchInput.Text = ""
+	applyLiveSearch("")
+end)
+
+-- Component Builders (attach to featuresPage or settingsPage)
+local function addButton(parentContainer, labelText, keywords, callback)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, 0, 0, 42)
 	btn.BackgroundColor3 = Theme.Panel
@@ -441,7 +613,8 @@ local function addButton(tab, labelText, callback)
 	btn.TextColor3 = Theme.Text
 	btn.Font = Enum.Font.GothamMedium
 	btn.TextSize = 13
-	btn.Parent = tab.Page
+	btn.ZIndex = 3
+	btn.Parent = parentContainer
 	addCorner(btn, 8)
 	addStroke(btn, Theme.Border, 1)
 
@@ -457,16 +630,21 @@ local function addButton(tab, labelText, callback)
 		end
 	end)
 
+	if parentContainer == featuresPage then
+		registerSearchable(btn, labelText .. " " .. (keywords or ""))
+	end
+
 	return btn
 end
 
-local function addToggle(tab, labelText, defaultState, callback)
+local function addToggle(parentContainer, labelText, defaultState, keywords, callback)
 	local state = defaultState or false
 
 	local row = Instance.new("Frame")
 	row.Size = UDim2.new(1, 0, 0, 44)
 	row.BackgroundColor3 = Theme.Panel
-	row.Parent = tab.Page
+	row.ZIndex = 3
+	row.Parent = parentContainer
 	addCorner(row, 8)
 	addStroke(row, Theme.Border, 1)
 
@@ -479,6 +657,7 @@ local function addToggle(tab, labelText, defaultState, callback)
 	label.Font = Enum.Font.GothamMedium
 	label.TextSize = 13
 	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.ZIndex = 4
 	label.Parent = row
 
 	local switch = Instance.new("TextButton")
@@ -486,6 +665,7 @@ local function addToggle(tab, labelText, defaultState, callback)
 	switch.Position = UDim2.new(1, -58, 0.5, -12)
 	switch.BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff
 	switch.Text = ""
+	switch.ZIndex = 4
 	switch.Parent = row
 	addCorner(switch, 12)
 
@@ -493,6 +673,7 @@ local function addToggle(tab, labelText, defaultState, callback)
 	knob.Size = UDim2.new(0, 18, 0, 18)
 	knob.Position = state and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)
 	knob.BackgroundColor3 = Theme.Text
+	knob.ZIndex = 5
 	knob.Parent = switch
 	addCorner(knob, 9)
 
@@ -513,20 +694,25 @@ local function addToggle(tab, labelText, defaultState, callback)
 		setState(not state, true)
 	end)
 
+	if parentContainer == featuresPage then
+		registerSearchable(row, labelText .. " " .. (keywords or ""))
+	end
+
 	return {
 		Set = function(val) setState(val, true) end,
 		Get = function() return state end
 	}
 end
 
-local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
+local function addSlider(parentContainer, labelText, minVal, maxVal, defaultVal, keywords, callback)
 	local currentVal = math.clamp(defaultVal or minVal, minVal, maxVal)
 	local sliding = false
 
 	local container = Instance.new("Frame")
 	container.Size = UDim2.new(1, 0, 0, 56)
 	container.BackgroundColor3 = Theme.Panel
-	container.Parent = tab.Page
+	container.ZIndex = 3
+	container.Parent = parentContainer
 	addCorner(container, 8)
 	addStroke(container, Theme.Border, 1)
 
@@ -539,6 +725,7 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 	title.Font = Enum.Font.GothamMedium
 	title.TextSize = 13
 	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.ZIndex = 4
 	title.Parent = container
 
 	local valueLbl = Instance.new("TextLabel")
@@ -550,12 +737,14 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 	valueLbl.Font = Enum.Font.GothamBold
 	valueLbl.TextSize = 13
 	valueLbl.TextXAlignment = Enum.TextXAlignment.Right
+	valueLbl.ZIndex = 4
 	valueLbl.Parent = container
 
 	local track = Instance.new("Frame")
 	track.Size = UDim2.new(1, -28, 0, 8)
 	track.Position = UDim2.new(0, 14, 0, 36)
 	track.BackgroundColor3 = Theme.ToggleOff
+	track.ZIndex = 4
 	track.Parent = container
 	addCorner(track, 4)
 
@@ -563,6 +752,7 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 	local initRatio = (currentVal - minVal) / math.max(maxVal - minVal, 1)
 	fill.Size = UDim2.new(initRatio, 0, 1, 0)
 	fill.BackgroundColor3 = Theme.Accent
+	fill.ZIndex = 5
 	fill.Parent = track
 	addCorner(fill, 4)
 
@@ -598,22 +788,26 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 			updateFromInput(input)
 		end
 	end)
+
+	if parentContainer == featuresPage then
+		registerSearchable(container, labelText .. " " .. (keywords or ""))
+	end
 end
 
--- Sample Tabs & Controls
-local mainTab = createTab("Main")
-local playerTab = createTab("Player")
-local miscTab = createTab("Misc")
-
-addButton(mainTab, "Test Notification", function()
+-- Populate Main Features
+addButton(featuresPage, "Test Notification", "alert banner popup", function()
 	notify("Kerr Hub action triggered!")
 end)
 
-addToggle(mainTab, "Auto Farm (Example)", false, function(enabled)
+addToggle(featuresPage, "Auto Farm (Example)", false, "farm loop toggle", function(enabled)
 	notify("Auto Farm: " .. (enabled and "ON" or "OFF"))
 end)
 
-addSlider(playerTab, "WalkSpeed", 16, 120, 16, function(val)
+addToggle(featuresPage, "Noclip Movement", false, "walk through walls clip", function(enabled)
+	notify("Noclip: " .. (enabled and "ON" or "OFF"))
+end)
+
+addSlider(featuresPage, "WalkSpeed", 16, 120, 16, "speed run fast movement", function(val)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum then
@@ -621,7 +815,7 @@ addSlider(playerTab, "WalkSpeed", 16, 120, 16, function(val)
 	end
 end)
 
-addSlider(playerTab, "JumpPower", 50, 200, 50, function(val)
+addSlider(featuresPage, "JumpPower", 50, 200, 50, "jump height leap", function(val)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum then
@@ -629,9 +823,28 @@ addSlider(playerTab, "JumpPower", 50, 200, 50, function(val)
 	end
 end)
 
-addButton(miscTab, "Rejoin Server", function()
+addButton(featuresPage, "Rejoin Server", "reconnect hop server", function()
 	local TeleportService = game:GetService("TeleportService")
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+end)
+
+-- Populate Settings Page
+addToggle(settingsPage, "Show Floating KH Button", true, nil, function(enabled)
+	toggleFloatBtn.Visible = enabled
+end)
+
+addButton(settingsPage, "Reset Panel Size", nil, function()
+	currentWidth = defaultWidth
+	currentHeight = defaultHeight
+	mainFrame.Size = UDim2.new(0, currentWidth, 0, currentHeight)
+	mainFrame.Position = UDim2.new(0.5, -currentWidth / 2, 0.5, -currentHeight / 2)
+	sizeLabel.Text = string.format("%dx%d", currentWidth, currentHeight)
+	refreshScale()
+	notify("Panel size reset")
+end)
+
+addButton(settingsPage, "Test Notification Position", nil, function()
+	notify(isMobile and "Mobile Top-Right Notification" or "PC Top-Center Notification")
 end)
 
 -- Bottom-Right Resize Handle (Mouse & Touch)
@@ -703,4 +916,4 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
-notify("Welcome to Kerr Hub (" .. (isMobile and "Mobile" or "Windows") .. ")")
+notify("Welcome to Kerr Hub")
