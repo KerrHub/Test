@@ -1,4 +1,4 @@
--- Kerr Hub UI (Windows + Mobile Compatible + Custom GitHub Raw Background + Dark Grip)
+-- Kerr Hub UI (Black & White Aesthetic Layout - Windows & Mobile Compatible)
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -53,22 +53,20 @@ if existing then
 	existing:Destroy()
 end
 
--- Color Palette
+-- Black & White Aesthetic Palette
 local Theme = {
-	Background = Color3.fromRGB(18, 19, 24),
-	Panel = Color3.fromRGB(25, 27, 34),
-	PanelHover = Color3.fromRGB(32, 35, 44),
-	Accent = Color3.fromRGB(99, 102, 241),
-	AccentSoft = Color3.fromRGB(67, 56, 202),
-	Text = Color3.fromRGB(241, 245, 249),
-	White = Color3.fromRGB(255, 255, 255),
-	Pink = Color3.fromRGB(244, 114, 182),
-	SubText = Color3.fromRGB(148, 163, 184),
-	Border = Color3.fromRGB(42, 46, 58),
-	ToggleOff = Color3.fromRGB(51, 65, 85),
-	GripDark = Color3.fromRGB(14, 15, 20),
-	GripBorder = Color3.fromRGB(32, 34, 46),
-	GripIcon = Color3.fromRGB(120, 126, 148),
+	Obsidian = Color3.fromRGB(12, 13, 16),
+	Charcoal = Color3.fromRGB(22, 23, 28),
+	CharcoalHover = Color3.fromRGB(34, 36, 44),
+	PureWhite = Color3.fromRGB(255, 255, 255),
+	SoftWhite = Color3.fromRGB(238, 240, 244),
+	SilverText = Color3.fromRGB(165, 170, 182),
+	MutedText = Color3.fromRGB(115, 120, 132),
+	Hairline = Color3.fromRGB(225, 228, 234),
+	DarkBorder = Color3.fromRGB(52, 55, 66),
+	SwitchOff = Color3.fromRGB(64, 68, 80),
+	GripDark = Color3.fromRGB(14, 15, 19),
+	GripIcon = Color3.fromRGB(210, 214, 224),
 }
 
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -82,7 +80,7 @@ end
 
 local function addStroke(instance, color, thickness)
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = color or Theme.Border
+	stroke.Color = color or Theme.DarkBorder
 	stroke.Thickness = thickness or 1
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = instance
@@ -174,22 +172,22 @@ screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = parentTarget
 
--- Styled Notification Banner (Mobile: Top-Right Corner | PC: Top-Center)
+-- Styled Black & White Notification Banner (Mobile: Top-Right | PC: Top-Center)
 local notifShownPos = isMobile and UDim2.new(1, -18, 0, 18) or UDim2.new(0.5, 0, 0, 18)
-local notifHiddenPos = isMobile and UDim2.new(1, -18, 0, -86) or UDim2.new(0.5, 0, 0, -86)
+local notifHiddenPos = isMobile and UDim2.new(1, -18, 0, -88) or UDim2.new(0.5, 0, 0, -88)
 local notifDuration = 2.4
 
 local notifFrame = Instance.new("Frame")
 notifFrame.Name = "Notification"
 notifFrame.AnchorPoint = isMobile and Vector2.new(1, 0) or Vector2.new(0.5, 0)
-notifFrame.Size = isMobile and UDim2.new(0, 275, 0, 58) or UDim2.new(0, 330, 0, 60)
+notifFrame.Size = isMobile and UDim2.new(0, 276, 0, 58) or UDim2.new(0, 336, 0, 60)
 notifFrame.Position = notifHiddenPos
-notifFrame.BackgroundColor3 = Theme.Panel
+notifFrame.BackgroundColor3 = Theme.Obsidian
 notifFrame.ClipsDescendants = true
 notifFrame.ZIndex = 25
 notifFrame.Parent = screenGui
 addCorner(notifFrame, 10)
-addStroke(notifFrame, Theme.Pink, 1.3)
+addStroke(notifFrame, Theme.PureWhite, 1.2)
 
 local notifBgImage = Instance.new("ImageLabel")
 notifBgImage.Name = "NotifBackground"
@@ -197,7 +195,7 @@ notifBgImage.Size = UDim2.new(1, 0, 1, 0)
 notifBgImage.Position = UDim2.new(0, 0, 0, 0)
 notifBgImage.BackgroundTransparency = 1
 notifBgImage.Image = ""
-notifBgImage.ImageTransparency = 0.2
+notifBgImage.ImageTransparency = 0.25
 notifBgImage.ScaleType = Enum.ScaleType.Crop
 notifBgImage.ZIndex = 25
 notifBgImage.Parent = notifFrame
@@ -207,8 +205,8 @@ local notifTint = Instance.new("Frame")
 notifTint.Name = "NotifTint"
 notifTint.Size = UDim2.new(1, 0, 1, 0)
 notifTint.Position = UDim2.new(0, 0, 0, 0)
-notifTint.BackgroundColor3 = Theme.Background
-notifTint.BackgroundTransparency = 0.42
+notifTint.BackgroundColor3 = Theme.Obsidian
+notifTint.BackgroundTransparency = 0.48
 notifTint.BorderSizePixel = 0
 notifTint.ZIndex = 26
 notifTint.Parent = notifFrame
@@ -216,9 +214,9 @@ addCorner(notifTint, 10)
 
 local notifAccentBar = Instance.new("Frame")
 notifAccentBar.Name = "AccentBar"
-notifAccentBar.Size = UDim2.new(0, 4, 1, -10)
-notifAccentBar.Position = UDim2.new(0, 8, 0, 5)
-notifAccentBar.BackgroundColor3 = Theme.Pink
+notifAccentBar.Size = UDim2.new(0, 3, 1, -12)
+notifAccentBar.Position = UDim2.new(0, 9, 0, 6)
+notifAccentBar.BackgroundColor3 = Theme.PureWhite
 notifAccentBar.BorderSizePixel = 0
 notifAccentBar.ZIndex = 27
 notifAccentBar.Parent = notifFrame
@@ -226,24 +224,24 @@ addCorner(notifAccentBar, 2)
 
 local notifTitle = Instance.new("TextLabel")
 notifTitle.Name = "NotifTitle"
-notifTitle.Size = UDim2.new(1, -28, 0, 18)
-notifTitle.Position = UDim2.new(0, 20, 0, 7)
+notifTitle.Size = UDim2.new(1, -30, 0, 18)
+notifTitle.Position = UDim2.new(0, 21, 0, 7)
 notifTitle.BackgroundTransparency = 1
 notifTitle.Text = "KERR HUB"
-notifTitle.TextColor3 = Theme.Pink
+notifTitle.TextColor3 = Theme.SilverText
 notifTitle.Font = Enum.Font.GothamBold
-notifTitle.TextSize = 11
+notifTitle.TextSize = 10
 notifTitle.TextXAlignment = isMobile and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
 notifTitle.ZIndex = 27
 notifTitle.Parent = notifFrame
 
 local notifLabel = Instance.new("TextLabel")
 notifLabel.Name = "NotifMessage"
-notifLabel.Size = UDim2.new(1, -28, 0, 22)
-notifLabel.Position = UDim2.new(0, 20, 0, 24)
+notifLabel.Size = UDim2.new(1, -30, 0, 22)
+notifLabel.Position = UDim2.new(0, 21, 0, 24)
 notifLabel.BackgroundTransparency = 1
 notifLabel.Text = "Kerr Hub Loaded"
-notifLabel.TextColor3 = Theme.White
+notifLabel.TextColor3 = Theme.PureWhite
 notifLabel.Font = Enum.Font.GothamMedium
 notifLabel.TextSize = 13
 notifLabel.TextTruncate = Enum.TextTruncate.AtEnd
@@ -253,10 +251,9 @@ notifLabel.Parent = notifFrame
 
 local notifProgressBg = Instance.new("Frame")
 notifProgressBg.Name = "ProgressTrack"
-notifProgressBg.Size = UDim2.new(1, 0, 0, 3)
-notifProgressBg.Position = UDim2.new(0, 0, 1, -3)
-notifProgressBg.BackgroundColor3 = Theme.Background
-notifProgressBg.BackgroundTransparency = 0.5
+notifProgressBg.Size = UDim2.new(1, 0, 0, 2)
+notifProgressBg.Position = UDim2.new(0, 0, 1, -2)
+notifProgressBg.BackgroundColor3 = Theme.Charcoal
 notifProgressBg.BorderSizePixel = 0
 notifProgressBg.ZIndex = 27
 notifProgressBg.Parent = notifFrame
@@ -264,7 +261,7 @@ notifProgressBg.Parent = notifFrame
 local notifProgressFill = Instance.new("Frame")
 notifProgressFill.Name = "ProgressFill"
 notifProgressFill.Size = UDim2.new(1, 0, 1, 0)
-notifProgressFill.BackgroundColor3 = Theme.Pink
+notifProgressFill.BackgroundColor3 = Theme.PureWhite
 notifProgressFill.BorderSizePixel = 0
 notifProgressFill.ZIndex = 28
 notifProgressFill.Parent = notifProgressBg
@@ -276,7 +273,7 @@ local function notify(message, customTitle)
 	notifToken += 1
 	local currentToken = notifToken
 
-	notifTitle.Text = customTitle or "KERR HUB"
+	notifTitle.Text = string.upper(tostring(customTitle or "KERR HUB"))
 	notifLabel.Text = tostring(message)
 
 	if progressTween then
@@ -315,21 +312,21 @@ local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainWindow"
 mainFrame.Size = UDim2.new(0, currentWidth, 0, currentHeight)
 mainFrame.Position = UDim2.new(0.5, -currentWidth / 2, 0.5, -currentHeight / 2)
-mainFrame.BackgroundColor3 = Theme.Background
+mainFrame.BackgroundColor3 = Theme.Obsidian
 mainFrame.ClipsDescendants = true
 mainFrame.Visible = true
 mainFrame.Parent = screenGui
 addCorner(mainFrame, 12)
-addStroke(mainFrame, Theme.Border, 1.2)
+addStroke(mainFrame, Theme.PureWhite, 1.2)
 
--- Custom Background Image + Readability Overlay
+-- Custom Background Image + Monochrome Readability Overlay
 local bgImage = Instance.new("ImageLabel")
 bgImage.Name = "CustomBackground"
 bgImage.Size = UDim2.new(1, 0, 1, 0)
 bgImage.Position = UDim2.new(0, 0, 0, 0)
 bgImage.BackgroundTransparency = 1
 bgImage.Image = ""
-bgImage.ImageTransparency = 0.15
+bgImage.ImageTransparency = 0.18
 bgImage.ScaleType = Enum.ScaleType.Crop
 bgImage.ZIndex = 1
 bgImage.Parent = mainFrame
@@ -339,8 +336,8 @@ local bgTint = Instance.new("Frame")
 bgTint.Name = "BackgroundTint"
 bgTint.Size = UDim2.new(1, 0, 1, 0)
 bgTint.Position = UDim2.new(0, 0, 0, 0)
-bgTint.BackgroundColor3 = Theme.Background
-bgTint.BackgroundTransparency = 0.45
+bgTint.BackgroundColor3 = Theme.Obsidian
+bgTint.BackgroundTransparency = 0.52
 bgTint.BorderSizePixel = 0
 bgTint.ZIndex = 2
 bgTint.Parent = mainFrame
@@ -374,13 +371,13 @@ if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
 end
 
--- Top Bar
-local topBarHeight = 46
+-- Top Header Bar
+local topBarHeight = 48
 local topBar = Instance.new("Frame")
 topBar.Name = "TopBar"
 topBar.Size = UDim2.new(1, 0, 0, topBarHeight)
-topBar.BackgroundColor3 = Theme.Panel
-topBar.BackgroundTransparency = 0.18
+topBar.BackgroundColor3 = Theme.Obsidian
+topBar.BackgroundTransparency = 0.15
 topBar.BorderSizePixel = 0
 topBar.ZIndex = 5
 topBar.Parent = mainFrame
@@ -389,16 +386,25 @@ addCorner(topBar, 12)
 local topBarCover = Instance.new("Frame")
 topBarCover.Size = UDim2.new(1, 0, 0, 12)
 topBarCover.Position = UDim2.new(0, 0, 1, -12)
-topBarCover.BackgroundColor3 = Theme.Panel
-topBarCover.BackgroundTransparency = 0.18
+topBarCover.BackgroundColor3 = Theme.Obsidian
+topBarCover.BackgroundTransparency = 0.15
 topBarCover.BorderSizePixel = 0
 topBarCover.ZIndex = 5
 topBarCover.Parent = topBar
 
--- Title: White "Kerr" + Pink "Hub"
+local topDivider = Instance.new("Frame")
+topDivider.Name = "TopDivider"
+topDivider.Size = UDim2.new(1, 0, 0, 1)
+topDivider.Position = UDim2.new(0, 0, 1, -1)
+topDivider.BackgroundColor3 = Theme.DarkBorder
+topDivider.BorderSizePixel = 0
+topDivider.ZIndex = 6
+topDivider.Parent = topBar
+
+-- Title: White "Kerr" + Crisp Silver-White "Hub"
 local titleContainer = Instance.new("Frame")
 titleContainer.Name = "TitleContainer"
-titleContainer.Size = UDim2.new(0, 120, 1, 0)
+titleContainer.Size = UDim2.new(0, 130, 1, 0)
 titleContainer.Position = UDim2.new(0, 16, 0, 0)
 titleContainer.BackgroundTransparency = 1
 titleContainer.ZIndex = 6
@@ -417,7 +423,7 @@ kerrLabel.Name = "KerrPart"
 kerrLabel.AutomaticSize = Enum.AutomaticSize.XY
 kerrLabel.BackgroundTransparency = 1
 kerrLabel.Text = "Kerr"
-kerrLabel.TextColor3 = Theme.White
+kerrLabel.TextColor3 = Theme.PureWhite
 kerrLabel.Font = Enum.Font.GothamBold
 kerrLabel.TextSize = 17
 kerrLabel.LayoutOrder = 1
@@ -429,8 +435,8 @@ hubLabel.Name = "HubPart"
 hubLabel.AutomaticSize = Enum.AutomaticSize.XY
 hubLabel.BackgroundTransparency = 1
 hubLabel.Text = "Hub"
-hubLabel.TextColor3 = Theme.Pink
-hubLabel.Font = Enum.Font.GothamBold
+hubLabel.TextColor3 = Theme.SilverText
+hubLabel.Font = Enum.Font.GothamMedium
 hubLabel.TextSize = 17
 hubLabel.LayoutOrder = 2
 hubLabel.ZIndex = 6
@@ -440,9 +446,9 @@ hubLabel.Parent = titleContainer
 local minimizeBtn = Instance.new("TextButton")
 minimizeBtn.Size = UDim2.new(0, 30, 0, 30)
 minimizeBtn.Position = UDim2.new(1, -40, 0.5, -15)
-minimizeBtn.BackgroundColor3 = Theme.PanelHover
+minimizeBtn.BackgroundColor3 = Theme.PureWhite
 minimizeBtn.Text = "-"
-minimizeBtn.TextColor3 = Theme.Text
+minimizeBtn.TextColor3 = Theme.Obsidian
 minimizeBtn.Font = Enum.Font.GothamBold
 minimizeBtn.TextSize = 16
 minimizeBtn.ZIndex = 6
@@ -455,19 +461,19 @@ local searchBox = Instance.new("TextBox")
 searchBox.Name = "TopSearchBar"
 searchBox.Size = UDim2.new(0, searchWidth, 0, 28)
 searchBox.Position = UDim2.new(1, -80 - searchWidth, 0.5, -14)
-searchBox.BackgroundColor3 = Theme.Background
-searchBox.BackgroundTransparency = 0.2
+searchBox.BackgroundColor3 = Theme.Charcoal
+searchBox.BackgroundTransparency = 0.1
 searchBox.PlaceholderText = "Search..."
-searchBox.PlaceholderColor3 = Theme.SubText
+searchBox.PlaceholderColor3 = Theme.MutedText
 searchBox.Text = ""
-searchBox.TextColor3 = Theme.Text
+searchBox.TextColor3 = Theme.PureWhite
 searchBox.Font = Enum.Font.GothamMedium
 searchBox.TextSize = 12
 searchBox.ClearTextOnFocus = false
 searchBox.ZIndex = 6
 searchBox.Parent = topBar
 addCorner(searchBox, 6)
-addStroke(searchBox, Theme.Border, 1)
+addStroke(searchBox, Theme.DarkBorder, 1)
 
 local searchPad = Instance.new("UIPadding")
 searchPad.PaddingLeft = UDim.new(0, 8)
@@ -480,8 +486,8 @@ sizeLabel.Size = UDim2.new(0, 95, 1, 0)
 sizeLabel.Position = UDim2.new(1, -185 - searchWidth, 0, 0)
 sizeLabel.BackgroundTransparency = 1
 sizeLabel.Text = string.format("%dx%d", currentWidth, currentHeight)
-sizeLabel.TextColor3 = Theme.SubText
-sizeLabel.Font = Enum.Font.GothamMedium
+sizeLabel.TextColor3 = Theme.MutedText
+sizeLabel.Font = Enum.Font.Code
 sizeLabel.TextSize = 11
 sizeLabel.TextXAlignment = Enum.TextXAlignment.Right
 sizeLabel.ZIndex = 6
@@ -493,20 +499,20 @@ makeDraggable(topBar, mainFrame, function()
 	return not resizing
 end)
 
--- Floating Quick-Toggle Button (Mobile + Quick Access)
+-- Floating Quick-Toggle Button (Black & White Pill/Circle)
 local toggleFloatBtn = Instance.new("TextButton")
 toggleFloatBtn.Name = "KerrFloatToggle"
 toggleFloatBtn.Size = UDim2.new(0, 50, 0, 50)
 toggleFloatBtn.Position = UDim2.new(0, 16, 0.5, -25)
-toggleFloatBtn.BackgroundColor3 = Theme.Accent
+toggleFloatBtn.BackgroundColor3 = Theme.PureWhite
 toggleFloatBtn.Text = "KH"
-toggleFloatBtn.TextColor3 = Theme.Text
+toggleFloatBtn.TextColor3 = Theme.Obsidian
 toggleFloatBtn.Font = Enum.Font.GothamBold
 toggleFloatBtn.TextSize = 15
 toggleFloatBtn.ZIndex = 15
 toggleFloatBtn.Parent = screenGui
 addCorner(toggleFloatBtn, 25)
-addStroke(toggleFloatBtn, Theme.Pink, 1.5)
+addStroke(toggleFloatBtn, Theme.Obsidian, 1.5)
 makeDraggable(toggleFloatBtn, toggleFloatBtn)
 
 local function setHubVisible(visible)
@@ -528,18 +534,26 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Left Tab Bar (Main + Setting)
-local sidebarWidth = isMobile and 130 or 150
+-- Crisp White Left Navigation Rail (Main + Setting)
+local sidebarWidth = isMobile and 132 or 152
 local sidebar = Instance.new("Frame")
 sidebar.Name = "Sidebar"
 sidebar.Size = UDim2.new(0, sidebarWidth, 1, -topBarHeight)
 sidebar.Position = UDim2.new(0, 0, 0, topBarHeight)
-sidebar.BackgroundColor3 = Theme.Panel
-sidebar.BackgroundTransparency = 0.2
+sidebar.BackgroundColor3 = Theme.PureWhite
+sidebar.BackgroundTransparency = 0.04
 sidebar.BorderSizePixel = 0
 sidebar.ZIndex = 4
 sidebar.Parent = mainFrame
-addCorner(sidebar, 12)
+
+local railDivider = Instance.new("Frame")
+railDivider.Name = "RailDivider"
+railDivider.Size = UDim2.new(0, 1, 1, 0)
+railDivider.Position = UDim2.new(1, -1, 0, 0)
+railDivider.BackgroundColor3 = Theme.Hairline
+railDivider.BorderSizePixel = 0
+railDivider.ZIndex = 5
+railDivider.Parent = sidebar
 
 local sidebarList = Instance.new("UIListLayout")
 sidebarList.Padding = UDim.new(0, 8)
@@ -547,7 +561,7 @@ sidebarList.SortOrder = Enum.SortOrder.LayoutOrder
 sidebarList.Parent = sidebar
 
 local sidebarPad = Instance.new("UIPadding")
-sidebarPad.PaddingTop = UDim.new(0, 12)
+sidebarPad.PaddingTop = UDim.new(0, 14)
 sidebarPad.PaddingLeft = UDim.new(0, 10)
 sidebarPad.PaddingRight = UDim.new(0, 10)
 sidebarPad.Parent = sidebar
@@ -592,10 +606,10 @@ local function createTab(name)
 	local tabBtn = Instance.new("TextButton")
 	tabBtn.Name = name .. "TabBtn"
 	tabBtn.Size = UDim2.new(1, 0, 0, 38)
-	tabBtn.BackgroundColor3 = Theme.Background
-	tabBtn.BackgroundTransparency = 0.2
+	tabBtn.BackgroundColor3 = Theme.SoftWhite
+	tabBtn.BackgroundTransparency = 0
 	tabBtn.Text = name
-	tabBtn.TextColor3 = Theme.SubText
+	tabBtn.TextColor3 = Theme.Obsidian
 	tabBtn.Font = Enum.Font.GothamMedium
 	tabBtn.TextSize = 13
 	tabBtn.ZIndex = 5
@@ -607,7 +621,7 @@ local function createTab(name)
 	page.Size = UDim2.new(1, 0, 1, 0)
 	page.BackgroundTransparency = 1
 	page.ScrollBarThickness = isMobile and 6 or 4
-	page.ScrollBarImageColor3 = Theme.Pink
+	page.ScrollBarImageColor3 = Theme.PureWhite
 	page.CanvasSize = UDim2.new(0, 0, 0, 0)
 	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	page.Visible = false
@@ -620,21 +634,23 @@ local function createTab(name)
 	pageList.Parent = page
 
 	local pagePad = Instance.new("UIPadding")
-	pagePad.PaddingTop = UDim.new(0, 12)
-	pagePad.PaddingLeft = UDim.new(0, 14)
-	pagePad.PaddingRight = UDim.new(0, 14)
-	pagePad.PaddingBottom = UDim.new(0, 36)
+	pagePad.PaddingTop = UDim.new(0, 14)
+	pagePad.PaddingLeft = UDim.new(0, 16)
+	pagePad.PaddingRight = UDim.new(0, 16)
+	pagePad.PaddingBottom = UDim.new(0, 38)
 	pagePad.Parent = page
 
 	local function activate()
 		for _, t in ipairs(tabs) do
 			t.Page.Visible = false
-			t.Button.BackgroundColor3 = Theme.Background
-			t.Button.TextColor3 = Theme.SubText
+			t.Button.BackgroundColor3 = Theme.SoftWhite
+			t.Button.TextColor3 = Theme.Obsidian
+			t.Button.Font = Enum.Font.GothamMedium
 		end
 		page.Visible = true
-		tabBtn.BackgroundColor3 = Theme.Accent
-		tabBtn.TextColor3 = Theme.Text
+		tabBtn.BackgroundColor3 = Theme.Obsidian
+		tabBtn.TextColor3 = Theme.PureWhite
+		tabBtn.Font = Enum.Font.GothamBold
 		applySearchFilter()
 	end
 
@@ -655,26 +671,26 @@ local function createTab(name)
 	return tabObj
 end
 
--- Component Builders
+-- Component Builders (Black & White Cards)
 local function addButton(tab, labelText, callback)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, 0, 0, 42)
-	btn.BackgroundColor3 = Theme.Panel
-	btn.BackgroundTransparency = 0.22
+	btn.BackgroundColor3 = Theme.Charcoal
+	btn.BackgroundTransparency = 0.16
 	btn.Text = labelText
-	btn.TextColor3 = Theme.Text
+	btn.TextColor3 = Theme.PureWhite
 	btn.Font = Enum.Font.GothamMedium
 	btn.TextSize = 13
 	btn.ZIndex = 5
 	btn.Parent = tab.Page
 	addCorner(btn, 8)
-	addStroke(btn, Theme.Border, 1)
+	addStroke(btn, Theme.DarkBorder, 1)
 
 	btn.MouseButton1Click:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundColor3 = Theme.AccentSoft}):Play()
-		task.delay(0.12, function()
+		TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundColor3 = Theme.PureWhite, TextColor3 = Theme.Obsidian}):Play()
+		task.delay(0.14, function()
 			if btn and btn.Parent then
-				TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = Theme.Panel}):Play()
+				TweenService:Create(btn, TweenInfo.new(0.16), {BackgroundColor3 = Theme.Charcoal, TextColor3 = Theme.PureWhite}):Play()
 			end
 		end)
 		if callback then
@@ -691,19 +707,19 @@ local function addToggle(tab, labelText, defaultState, callback)
 
 	local row = Instance.new("Frame")
 	row.Size = UDim2.new(1, 0, 0, 44)
-	row.BackgroundColor3 = Theme.Panel
-	row.BackgroundTransparency = 0.22
+	row.BackgroundColor3 = Theme.Charcoal
+	row.BackgroundTransparency = 0.16
 	row.ZIndex = 5
 	row.Parent = tab.Page
 	addCorner(row, 8)
-	addStroke(row, Theme.Border, 1)
+	addStroke(row, Theme.DarkBorder, 1)
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, -72, 1, 0)
 	label.Position = UDim2.new(0, 14, 0, 0)
 	label.BackgroundTransparency = 1
 	label.Text = labelText
-	label.TextColor3 = Theme.Text
+	label.TextColor3 = Theme.PureWhite
 	label.Font = Enum.Font.GothamMedium
 	label.TextSize = 13
 	label.TextXAlignment = Enum.TextXAlignment.Left
@@ -713,7 +729,7 @@ local function addToggle(tab, labelText, defaultState, callback)
 	local switch = Instance.new("TextButton")
 	switch.Size = UDim2.new(0, 46, 0, 24)
 	switch.Position = UDim2.new(1, -58, 0.5, -12)
-	switch.BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff
+	switch.BackgroundColor3 = state and Theme.PureWhite or Theme.SwitchOff
 	switch.Text = ""
 	switch.ZIndex = 6
 	switch.Parent = row
@@ -722,7 +738,7 @@ local function addToggle(tab, labelText, defaultState, callback)
 	local knob = Instance.new("Frame")
 	knob.Size = UDim2.new(0, 18, 0, 18)
 	knob.Position = state and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)
-	knob.BackgroundColor3 = Theme.Text
+	knob.BackgroundColor3 = state and Theme.Obsidian or Theme.PureWhite
 	knob.ZIndex = 7
 	knob.Parent = switch
 	addCorner(knob, 9)
@@ -730,10 +746,11 @@ local function addToggle(tab, labelText, defaultState, callback)
 	local function setState(newState, fireCallback)
 		state = newState
 		TweenService:Create(switch, TweenInfo.new(0.16), {
-			BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff
+			BackgroundColor3 = state and Theme.PureWhite or Theme.SwitchOff
 		}):Play()
 		TweenService:Create(knob, TweenInfo.new(0.16), {
-			Position = state and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)
+			Position = state and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9),
+			BackgroundColor3 = state and Theme.Obsidian or Theme.PureWhite
 		}):Play()
 		if fireCallback and callback then
 			callback(state)
@@ -757,19 +774,19 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 
 	local container = Instance.new("Frame")
 	container.Size = UDim2.new(1, 0, 0, 56)
-	container.BackgroundColor3 = Theme.Panel
-	container.BackgroundTransparency = 0.22
+	container.BackgroundColor3 = Theme.Charcoal
+	container.BackgroundTransparency = 0.16
 	container.ZIndex = 5
 	container.Parent = tab.Page
 	addCorner(container, 8)
-	addStroke(container, Theme.Border, 1)
+	addStroke(container, Theme.DarkBorder, 1)
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(0.7, 0, 0, 24)
 	title.Position = UDim2.new(0, 14, 0, 4)
 	title.BackgroundTransparency = 1
 	title.Text = labelText
-	title.TextColor3 = Theme.Text
+	title.TextColor3 = Theme.PureWhite
 	title.Font = Enum.Font.GothamMedium
 	title.TextSize = 13
 	title.TextXAlignment = Enum.TextXAlignment.Left
@@ -781,8 +798,8 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 	valueLbl.Position = UDim2.new(0.7, 0, 0, 4)
 	valueLbl.BackgroundTransparency = 1
 	valueLbl.Text = tostring(currentVal)
-	valueLbl.TextColor3 = Theme.SubText
-	valueLbl.Font = Enum.Font.GothamBold
+	valueLbl.TextColor3 = Theme.SilverText
+	valueLbl.Font = Enum.Font.Code
 	valueLbl.TextSize = 13
 	valueLbl.TextXAlignment = Enum.TextXAlignment.Right
 	valueLbl.ZIndex = 6
@@ -791,7 +808,7 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 	local track = Instance.new("Frame")
 	track.Size = UDim2.new(1, -28, 0, 8)
 	track.Position = UDim2.new(0, 14, 0, 36)
-	track.BackgroundColor3 = Theme.ToggleOff
+	track.BackgroundColor3 = Theme.SwitchOff
 	track.ZIndex = 6
 	track.Parent = container
 	addCorner(track, 4)
@@ -799,7 +816,7 @@ local function addSlider(tab, labelText, minVal, maxVal, defaultVal, callback)
 	local fill = Instance.new("Frame")
 	local initRatio = (currentVal - minVal) / math.max(maxVal - minVal, 1)
 	fill.Size = UDim2.new(initRatio, 0, 1, 0)
-	fill.BackgroundColor3 = Theme.Accent
+	fill.BackgroundColor3 = Theme.PureWhite
 	fill.ZIndex = 7
 	fill.Parent = track
 	addCorner(fill, 4)
@@ -874,7 +891,7 @@ addButton(mainTab, "Rejoin Server", function()
 end)
 
 -- Setting Tab Controls
-addSlider(settingTab, "Background Opacity", 0, 90, 45, function(val)
+addSlider(settingTab, "Background Opacity", 0, 90, 52, function(val)
 	bgTint.BackgroundTransparency = math.clamp(val / 100, 0, 0.9)
 end)
 
@@ -892,7 +909,7 @@ addButton(settingTab, "Reset Panel Size", function()
 	notify("Panel size reset", "SETTINGS")
 end)
 
--- Bottom-Right Resize Grip (Dark Theme, Mouse & Touch)
+-- Bottom-Right Resize Grip (Dark Theme, No Border, Mouse & Touch)
 local handleSize = isMobile and 30 or 24
 local resizeHandle = Instance.new("TextButton")
 resizeHandle.Name = "ResizeHandle"
@@ -909,7 +926,6 @@ resizeHandle.AutoButtonColor = false
 resizeHandle.ZIndex = 10
 resizeHandle.Parent = mainFrame
 addCorner(resizeHandle, 6)
-addStroke(resizeHandle, Theme.GripBorder, 1)
 
 local resizeInput = nil
 local resizeStartPos = nil
