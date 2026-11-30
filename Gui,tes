@@ -66,6 +66,7 @@ local Theme = {
 	DarkBorder = Color3.fromRGB(52, 55, 66),
 	SwitchOff = Color3.fromRGB(64, 68, 80),
 	GripDark = Color3.fromRGB(14, 15, 19),
+	GripBorder = Color3.fromRGB(48, 51, 62),
 	GripIcon = Color3.fromRGB(210, 214, 224),
 }
 
@@ -909,7 +910,7 @@ addButton(settingTab, "Reset Panel Size", function()
 	notify("Panel size reset", "SETTINGS")
 end)
 
--- Bottom-Right Resize Grip (Dark Theme, No Border, Mouse & Touch)
+-- Bottom-Right Resize Grip (Dark Theme, Mouse & Touch)
 local handleSize = isMobile and 30 or 24
 local resizeHandle = Instance.new("TextButton")
 resizeHandle.Name = "ResizeHandle"
@@ -926,6 +927,7 @@ resizeHandle.AutoButtonColor = false
 resizeHandle.ZIndex = 10
 resizeHandle.Parent = mainFrame
 addCorner(resizeHandle, 6)
+addStroke(resizeHandle, Theme.GripBorder, 1)
 
 local resizeInput = nil
 local resizeStartPos = nil
