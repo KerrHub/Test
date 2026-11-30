@@ -1,0 +1,1791 @@
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+if getgenv and getgenv().KerrHubUnload then
+    pcall(getgenv().KerrHubUnload)
+end
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+local isRunning = true
+local activeConnections = {}
+local cleanUpInstances = {}
+
+local KERRHUB_FOLDER = "KerrHub"
+local KERRHUB_CONFIG_PATH = KERRHUB_FOLDER .. "/kerrhub_config.json"
+
+local function ensureKerrHubFolder()
+    if not isfolder or not makefolder then return false end
+    local ok = pcall(function()
+        if not isfolder(KERRHUB_FOLDER) then
+            makefolder(KERRHUB_FOLDER)
+        end
+    end)
+    return ok and isfolder(KERRHUB_FOLDER)
+end
+
+local autoReinjectScript = [[
+    task.spawn(function()
+        repeat task.wait(0.5) until game:IsLoaded()
+        local Players = game:GetService("Players")
+        local lp = Players.LocalPlayer or Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+        repeat task.wait(0.5) until lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+        task.wait(1.5)
+        pcall(function()
+            if loadfile then
+                local f = loadfile("KerrHub/loader.luau") or loadfile("kerrhub.luau") or loadfile("KerrHub.luau")
+                if f then f() end
+            end
+        end)
+    end)
+]]
+
+if queue_on_teleport then
+    pcall(function() queue_on_teleport(autoReinjectScript) end)
+elseif syn and syn.queue_on_teleport then
+    pcall(function() syn.queue_on_teleport(autoReinjectScript) end)
+end
+
+table.insert(activeConnections, LocalPlayer.OnTeleport:Connect(function(state)
+    if state == Enum.TeleportState.Started or state == Enum.TeleportState.InProgress then
+        if queue_on_teleport then
+            pcall(function() queue_on_teleport(autoReinjectScript) end)
+        elseif syn and syn.queue_on_teleport then
+            pcall(function() syn.queue_on_teleport(autoReinjectScript) end)
+        end
+    end
+end))
+
+local Config = {
+    MenuKey = Enum.KeyCode.RightControl,
+    MobileToggle = false
+}
+
+local Theme = {
+    OuterBorder     = Color3.fromRGB(215, 106, 141),
+    BorderPink      = Color3.fromRGB(215, 106, 141),
+    BorderPinkDark  = Color3.fromRGB(150, 60, 92),
+
+    WindowBg        = Color3.fromRGB(22, 17, 21),
+    WindowBgTop     = Color3.fromRGB(28, 20, 26),
+    WindowBgBottom  = Color3.fromRGB(16, 12, 15),
+    InnerCanvasBg   = Color3.fromRGB(20, 15, 19),
+    HeaderBg        = Color3.fromRGB(24, 18, 23),
+
+    CardBg          = Color3.fromRGB(33, 24, 30),
+    CardBgTop       = Color3.fromRGB(44, 32, 41),
+    CardBgBottom    = Color3.fromRGB(22, 16, 20),
+    BorderDark      = Color3.fromRGB(56, 40, 52),
+    BorderCard      = Color3.fromRGB(64, 46, 59),
+
+    AccentPink      = Color3.fromRGB(226, 120, 152),
+    AccentPinkLight = Color3.fromRGB(245, 152, 182),
+    AccentPinkDark  = Color3.fromRGB(180, 72, 108),
+    AccentPinkDim   = Color3.fromRGB(120, 42, 70),
+
+    TextWhite       = Color3.fromRGB(242, 240, 243),
+    TextMuted       = Color3.fromRGB(152, 132, 144),
+    TextDark        = Color3.fromRGB(105, 88, 100),
+    ControlBg       = Color3.fromRGB(15, 11, 14),
+    ButtonBg        = Color3.fromRGB(32, 23, 29),
+    ButtonHoverBg   = Color3.fromRGB(48, 34, 44),
+    ButtonBorder    = Color3.fromRGB(68, 48, 62),
+    Red             = Color3.fromRGB(235, 75, 75),
+    Yellow          = Color3.fromRGB(245, 195, 65),
+
+    AccentGreen     = Color3.fromRGB(226, 120, 152),
+    AccentGreenLight= Color3.fromRGB(245, 152, 182),
+    AccentGreenDark = Color3.fromRGB(180, 72, 108),
+    AccentGreenDim  = Color3.fromRGB(120, 42, 70)
+}
+
+local MainFont = Enum.Font.RobotoMono
+
+local function getGuiParent()
+    if gethui then
+        local ok, h = pcall(gethui)
+        if ok and h then return h end
+    end
+    local ok, gui = pcall(function() return CoreGui end)
+    if ok and gui then return gui end
+    return LocalPlayer:WaitForChild("PlayerGui", 5) or LocalPlayer:FindFirstChild("PlayerGui")
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "KerrHubUI"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = 999
+screenGui.Parent = getGuiParent()
+table.insert(cleanUpInstances, screenGui)
+
+local function UnloadScript()
+    isRunning = false
+    for _, conn in ipairs(activeConnections) do pcall(function() conn:Disconnect() end) end
+    table.clear(activeConnections)
+    for _, inst in ipairs(cleanUpInstances) do pcall(function() inst:Destroy() end) end
+    table.clear(cleanUpInstances)
+    pcall(function() ContextActionService:UnbindAction("KerrHubMenuFreeze") end)
+    pcall(function()
+        local ps = LocalPlayer:FindFirstChild("PlayerScripts")
+        local pm = ps and ps:FindFirstChild("PlayerModule")
+        if pm then
+            local controls = require(pm):GetControls()
+            if controls then controls:Enable() end
+        end
+    end)
+    pcall(function()
+        UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+    end)
+    if getgenv then getgenv().KerrHubUnload = nil end
+end
+
+if getgenv then getgenv().KerrHubUnload = UnloadScript end
+
+local dropdownOverlay = Instance.new("Frame")
+dropdownOverlay.Name = "DropdownOverlay"
+dropdownOverlay.Size = UDim2.new(1, 0, 1, 0)
+dropdownOverlay.BackgroundTransparency = 1
+dropdownOverlay.ZIndex = 1000
+dropdownOverlay.Parent = screenGui
+table.insert(cleanUpInstances, dropdownOverlay)
+
+local activeDropdownClose = nil
+
+table.insert(activeConnections, UserInputService.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if activeDropdownClose then
+            activeDropdownClose(input.Position)
+        end
+    end
+end))
+
+local watermarkFrame = Instance.new("Frame")
+watermarkFrame.Name = "KerrHubWatermark"
+watermarkFrame.Size = UDim2.new(0, 275, 0, 22)
+watermarkFrame.Position = UDim2.new(1, -285, 0, 8)
+watermarkFrame.BackgroundColor3 = Theme.CardBg
+watermarkFrame.BorderSizePixel = 0
+watermarkFrame.ZIndex = 90
+watermarkFrame.Parent = screenGui
+table.insert(cleanUpInstances, watermarkFrame)
+
+local wmGrad = Instance.new("UIGradient")
+wmGrad.Rotation = 90
+wmGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Theme.CardBgTop),
+    ColorSequenceKeypoint.new(1, Theme.CardBgBottom)
+})
+wmGrad.Parent = watermarkFrame
+
+local wmStroke = Instance.new("UIStroke")
+wmStroke.Color = Theme.BorderCard
+wmStroke.Thickness = 1
+wmStroke.Parent = watermarkFrame
+
+local wmTopLine = Instance.new("Frame")
+wmTopLine.Size = UDim2.new(1, 0, 0, 1.5)
+wmTopLine.BackgroundColor3 = Theme.AccentPink
+wmTopLine.BorderSizePixel = 0
+wmTopLine.ZIndex = 91
+wmTopLine.Parent = watermarkFrame
+
+local wmLineGrad = Instance.new("UIGradient")
+wmLineGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Theme.AccentPinkLight),
+    ColorSequenceKeypoint.new(1, Theme.AccentPinkDark)
+})
+wmLineGrad.Parent = wmTopLine
+
+local wmLbl = Instance.new("TextLabel")
+wmLbl.Size = UDim2.new(1, -12, 1, -2)
+wmLbl.Position = UDim2.new(0, 8, 0, 2)
+wmLbl.BackgroundTransparency = 1
+wmLbl.Font = MainFont
+wmLbl.RichText = true
+wmLbl.Text = '<b>K</b>  |  <font color="#e27898">kerr.hub</font>  |  60 fps  |  0 ms'
+wmLbl.TextColor3 = Theme.TextWhite
+wmLbl.TextSize = 10.5
+wmLbl.TextXAlignment = Enum.TextXAlignment.Left
+wmLbl.ZIndex = 92
+wmLbl.Parent = watermarkFrame
+
+local notifContainer = Instance.new("Frame")
+notifContainer.Name = "NotifContainer"
+notifContainer.Size = UDim2.new(0, 260, 1, -40)
+notifContainer.Position = UDim2.new(1, -275, 0, 36)
+notifContainer.BackgroundTransparency = 1
+notifContainer.ZIndex = 100
+notifContainer.Parent = screenGui
+table.insert(cleanUpInstances, notifContainer)
+
+local notifLayout = Instance.new("UIListLayout")
+notifLayout.SortOrder = Enum.SortOrder.LayoutOrder
+notifLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+notifLayout.Padding = UDim.new(0, 5)
+notifLayout.Parent = notifContainer
+
+local function ShowNotification(title, message, notifType, duration)
+    if not isRunning then return end
+    pcall(function()
+        if not notifContainer or not notifContainer.Parent then return end
+        duration = duration or 3.5
+        notifType = notifType or "INFO"
+        local barColor = Theme.AccentGreen
+        if notifType == "SUCCESS" then barColor = Theme.AccentGreenLight
+        elseif notifType == "WARN" then barColor = Theme.Yellow
+        elseif notifType == "ERROR" then barColor = Theme.Red end
+
+        local card = Instance.new("Frame")
+        card.Size = UDim2.new(1, 0, 0, 0)
+        card.BackgroundColor3 = Theme.CardBg
+        card.BorderSizePixel = 0
+        card.ClipsDescendants = true
+        card.ZIndex = 101
+        card.Parent = notifContainer
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Theme.BorderDark
+        stroke.Thickness = 1
+        stroke.Parent = card
+
+        local topAcc = Instance.new("Frame")
+        topAcc.Size = UDim2.new(1, 0, 0, 1.5)
+        topAcc.BackgroundColor3 = barColor
+        topAcc.BorderSizePixel = 0
+        topAcc.ZIndex = 102
+        topAcc.Parent = card
+
+        local tLbl = Instance.new("TextLabel")
+        tLbl.Size = UDim2.new(1, -14, 0, 15)
+        tLbl.Position = UDim2.new(0, 8, 0, 3)
+        tLbl.BackgroundTransparency = 1
+        tLbl.Font = MainFont
+        tLbl.Text = title
+        tLbl.TextColor3 = Theme.AccentGreen
+        tLbl.TextSize = 11.5
+        tLbl.TextXAlignment = Enum.TextXAlignment.Left
+        tLbl.ZIndex = 102
+        tLbl.Parent = card
+
+        local mLbl = Instance.new("TextLabel")
+        mLbl.Size = UDim2.new(1, -14, 0, 22)
+        mLbl.Position = UDim2.new(0, 8, 0, 18)
+        mLbl.BackgroundTransparency = 1
+        mLbl.Font = MainFont
+        mLbl.Text = message
+        mLbl.TextColor3 = Theme.TextWhite
+        mLbl.TextSize = 10
+        mLbl.TextWrapped = true
+        mLbl.TextXAlignment = Enum.TextXAlignment.Left
+        mLbl.ZIndex = 102
+        mLbl.Parent = card
+
+        TweenService:Create(card, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 46)}):Play()
+
+        task.delay(duration, function()
+            if card and card.Parent then
+                local tw = TweenService:Create(card, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Size = UDim2.new(1, 0, 0, 0)})
+                tw:Play()
+                tw.Completed:Connect(function() card:Destroy() end)
+            end
+        end)
+    end)
+end
+
+local mainWindow = Instance.new("Frame")
+mainWindow.Name = "MainWindow"
+mainWindow.Size = UDim2.new(0, 480, 0, 500)
+mainWindow.Position = UDim2.new(0.5, -240, 0.5, -250)
+mainWindow.BackgroundColor3 = Theme.WindowBg
+mainWindow.BorderSizePixel = 0
+mainWindow.ClipsDescendants = false
+mainWindow.Active = true
+mainWindow.ZIndex = 10
+mainWindow.Parent = screenGui
+table.insert(cleanUpInstances, mainWindow)
+
+local frozenCameraCFrame = nil
+local frozenCameraFOV = nil
+
+local function setPlayerControlsEnabled(enabled)
+    pcall(function()
+        local ps = LocalPlayer:FindFirstChild("PlayerScripts")
+        local pm = ps and ps:FindFirstChild("PlayerModule")
+        if pm then
+            local controls = require(pm):GetControls()
+            if controls then
+                if enabled then
+                    controls:Enable()
+                else
+                    controls:Disable()
+                end
+            end
+        end
+    end)
+end
+
+local function setMenuVisible(visible)
+    mainWindow.Visible = visible
+    if visible then
+        frozenCameraCFrame = Camera.CFrame
+        frozenCameraFOV = Camera.FieldOfView
+        UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+        UserInputService.MouseIconEnabled = true
+
+        setPlayerControlsEnabled(false)
+
+        local char = LocalPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.AssemblyLinearVelocity = Vector3.new(0, math.min(root.AssemblyLinearVelocity.Y, 0), 0)
+        end
+
+        pcall(function()
+            ContextActionService:BindActionAtPriority(
+                "KerrHubMenuFreeze",
+                function() return Enum.ContextActionResult.Sink end,
+                false,
+                Enum.ContextActionPriority.High.Value + 5000,
+                Enum.UserInputType.MouseMovement,
+                Enum.UserInputType.Touch,
+                Enum.KeyCode.W,
+                Enum.KeyCode.A,
+                Enum.KeyCode.S,
+                Enum.KeyCode.D,
+                Enum.KeyCode.Space,
+                Enum.KeyCode.LeftShift,
+                Enum.KeyCode.LeftControl,
+                Enum.KeyCode.Up,
+                Enum.KeyCode.Down,
+                Enum.KeyCode.Left,
+                Enum.KeyCode.Right
+            )
+        end)
+    else
+        frozenCameraCFrame = nil
+        frozenCameraFOV = nil
+
+        setPlayerControlsEnabled(true)
+
+        pcall(function()
+            ContextActionService:UnbindAction("KerrHubMenuFreeze")
+        end)
+    end
+end
+
+local windowStroke = Instance.new("UIStroke")
+windowStroke.Color = Theme.OuterBorder
+windowStroke.Thickness = 1
+windowStroke.Parent = mainWindow
+
+local windowGrad = Instance.new("UIGradient")
+windowGrad.Rotation = 90
+windowGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Theme.WindowBgTop),
+    ColorSequenceKeypoint.new(1, Theme.WindowBgBottom)
+})
+windowGrad.Parent = mainWindow
+
+local topBar = Instance.new("Frame")
+topBar.Name = "TopBar"
+topBar.Size = UDim2.new(1, 0, 0, 32)
+topBar.BackgroundColor3 = Theme.HeaderBg
+topBar.BorderSizePixel = 0
+topBar.ZIndex = 11
+topBar.Parent = mainWindow
+
+local isDragging = false
+local dragStart, startPos
+topBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = true
+        dragStart = input.Position
+        startPos = mainWindow.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then isDragging = false end
+        end)
+    end
+end)
+table.insert(activeConnections, UserInputService.InputChanged:Connect(function(input)
+    if isDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        mainWindow.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end))
+
+local logoFrame = Instance.new("Frame")
+logoFrame.Name = "KerrHubLogo"
+logoFrame.Size = UDim2.new(0, 16, 0, 18)
+logoFrame.Position = UDim2.new(0, 10, 0.5, -9)
+logoFrame.BackgroundTransparency = 1
+logoFrame.ZIndex = 12
+logoFrame.Parent = topBar
+
+local kStem = Instance.new("Frame")
+kStem.Size = UDim2.new(0, 5, 0, 17)
+kStem.Position = UDim2.new(0, 0, 0, 0.5)
+kStem.BackgroundColor3 = Theme.AccentPinkDark
+kStem.BorderSizePixel = 0
+kStem.ZIndex = 13
+kStem.Parent = logoFrame
+
+local kTop = Instance.new("Frame")
+kTop.Size = UDim2.new(0, 11, 0, 5)
+kTop.Position = UDim2.new(0, 5, 0, 0.5)
+kTop.BackgroundColor3 = Theme.AccentPinkLight
+kTop.BorderSizePixel = 0
+kTop.ZIndex = 14
+kTop.Parent = logoFrame
+
+local kRight = Instance.new("Frame")
+kRight.Size = UDim2.new(0, 5, 0, 6)
+kRight.Position = UDim2.new(0, 11, 0, 4.5)
+kRight.BackgroundColor3 = Theme.AccentPink
+kRight.BorderSizePixel = 0
+kRight.ZIndex = 14
+kRight.Parent = logoFrame
+
+local kMid = Instance.new("Frame")
+kMid.Size = UDim2.new(0, 7, 0, 4)
+kMid.Position = UDim2.new(0, 5, 0, 9.5)
+kMid.BackgroundColor3 = Theme.AccentPink
+kMid.BorderSizePixel = 0
+kMid.ZIndex = 14
+kMid.Parent = logoFrame
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(0, 220, 1, 0)
+titleLbl.Position = UDim2.new(0, 34, 0, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Font = MainFont
+titleLbl.RichText = true
+titleLbl.Text = '<font color="#ffffff">Kerr</font><font color="#e27898">Hub</font>'
+titleLbl.TextSize = 14
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.ZIndex = 13
+titleLbl.Parent = topBar
+
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(0, 105, 0, 19)
+searchBox.Position = UDim2.new(1, -135, 0.5, -9.5)
+searchBox.BackgroundColor3 = Theme.ControlBg
+searchBox.BorderSizePixel = 0
+searchBox.Font = MainFont
+searchBox.PlaceholderText = "Search..."
+searchBox.PlaceholderColor3 = Theme.TextDark
+searchBox.Text = ""
+searchBox.TextColor3 = Theme.TextWhite
+searchBox.TextSize = 11
+searchBox.ZIndex = 12
+searchBox.Parent = topBar
+
+local pad = Instance.new("UIPadding")
+pad.PaddingLeft = UDim.new(0, 6)
+pad.Parent = searchBox
+
+local sbStroke = Instance.new("UIStroke")
+sbStroke.Color = Theme.BorderDark
+sbStroke.Thickness = 1
+sbStroke.Parent = searchBox
+
+searchBox.Focused:Connect(function() sbStroke.Color = Theme.BorderPink end)
+searchBox.FocusLost:Connect(function() sbStroke.Color = Theme.BorderDark end)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseButton"
+closeBtn.Size = UDim2.new(0, 20, 0, 19)
+closeBtn.Position = UDim2.new(1, -26, 0.5, -9.5)
+closeBtn.BackgroundColor3 = Theme.ControlBg
+closeBtn.BorderSizePixel = 0
+closeBtn.Font = MainFont
+closeBtn.Text = "×"
+closeBtn.TextColor3 = Theme.TextMuted
+closeBtn.TextSize = 14
+closeBtn.ZIndex = 12
+closeBtn.Parent = topBar
+
+local cbStroke = Instance.new("UIStroke")
+cbStroke.Color = Theme.BorderDark
+cbStroke.Thickness = 1
+cbStroke.Parent = closeBtn
+
+closeBtn.MouseEnter:Connect(function()
+    closeBtn.TextColor3 = Theme.AccentPinkLight
+    cbStroke.Color = Theme.BorderPink
+end)
+closeBtn.MouseLeave:Connect(function()
+    closeBtn.TextColor3 = Theme.TextMuted
+    cbStroke.Color = Theme.BorderDark
+end)
+closeBtn.MouseButton1Click:Connect(function()
+    setMenuVisible(false)
+end)
+
+local innerCanvas = Instance.new("Frame")
+innerCanvas.Name = "InnerCanvas"
+innerCanvas.Size = UDim2.new(1, -14, 1, -40)
+innerCanvas.Position = UDim2.new(0, 7, 0, 33)
+innerCanvas.BackgroundColor3 = Theme.InnerCanvasBg
+innerCanvas.BorderSizePixel = 0
+innerCanvas.ZIndex = 11
+innerCanvas.Parent = mainWindow
+
+local innerStroke = Instance.new("UIStroke")
+innerStroke.Color = Theme.BorderDark
+innerStroke.Thickness = 1
+innerStroke.Parent = innerCanvas
+
+local tabNavFrame = Instance.new("Frame")
+tabNavFrame.Name = "TabNavFrame"
+tabNavFrame.Size = UDim2.new(1, -12, 0, 22)
+tabNavFrame.Position = UDim2.new(0, 6, 0, 4)
+tabNavFrame.BackgroundTransparency = 1
+tabNavFrame.ZIndex = 12
+tabNavFrame.Parent = innerCanvas
+
+local tabNavLayout = Instance.new("UIListLayout")
+tabNavLayout.FillDirection = Enum.FillDirection.Horizontal
+tabNavLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+tabNavLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+tabNavLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tabNavLayout.Padding = UDim.new(0, 8)
+tabNavLayout.Parent = tabNavFrame
+
+local tabNavPad = Instance.new("UIPadding")
+tabNavPad.PaddingLeft = UDim.new(0, 4)
+tabNavPad.Parent = tabNavFrame
+
+local tabContentFrame = Instance.new("Frame")
+tabContentFrame.Name = "TabContentFrame"
+tabContentFrame.Size = UDim2.new(1, -12, 1, -54)
+tabContentFrame.Position = UDim2.new(0, 6, 0, 30)
+tabContentFrame.BackgroundTransparency = 1
+tabContentFrame.ZIndex = 12
+tabContentFrame.Parent = innerCanvas
+
+local statusBar = Instance.new("Frame")
+statusBar.Name = "StatusBar"
+statusBar.Size = UDim2.new(1, -12, 0, 18)
+statusBar.Position = UDim2.new(0, 6, 1, -20)
+statusBar.BackgroundTransparency = 1
+statusBar.ZIndex = 12
+statusBar.Parent = innerCanvas
+
+local statusLine = Instance.new("Frame")
+statusLine.Size = UDim2.new(1, 0, 0, 1)
+statusLine.Position = UDim2.new(0, 0, 0, 0)
+statusLine.BackgroundColor3 = Theme.BorderDark
+statusLine.BorderSizePixel = 0
+statusLine.ZIndex = 12
+statusLine.Parent = statusBar
+
+local statusLeft = Instance.new("TextLabel")
+statusLeft.Size = UDim2.new(0.6, 0, 1, -2)
+statusLeft.Position = UDim2.new(0, 2, 0, 2)
+statusLeft.BackgroundTransparency = 1
+statusLeft.Font = MainFont
+statusLeft.RichText = true
+statusLeft.Text = 'welcome back, <font color="#e27898">' .. LocalPlayer.DisplayName .. '</font>'
+statusLeft.TextColor3 = Theme.TextMuted
+statusLeft.TextSize = 10.5
+statusLeft.TextXAlignment = Enum.TextXAlignment.Left
+statusLeft.ZIndex = 13
+statusLeft.Parent = statusBar
+
+local statusRight = Instance.new("TextLabel")
+statusRight.Size = UDim2.new(0.4, -2, 1, -2)
+statusRight.Position = UDim2.new(0.6, 0, 0, 2)
+statusRight.BackgroundTransparency = 1
+statusRight.Font = MainFont
+statusRight.RichText = true
+statusRight.Text = '<font color="#e27898">[</font> <font color="#888894">setting</font> <font color="#e27898">]</font>'
+statusRight.TextColor3 = Theme.TextMuted
+statusRight.TextSize = 10.5
+statusRight.TextXAlignment = Enum.TextXAlignment.Right
+statusRight.ZIndex = 13
+statusRight.Parent = statusBar
+
+local tabList = {"setting"}
+local tabPages = {}
+local tabButtons = {}
+local currentTab = "setting"
+
+local function switchTab(tabName)
+    currentTab = tabName
+    for tName, page in pairs(tabPages) do
+        page.Visible = (tName == tabName)
+    end
+    for _, btnData in ipairs(tabButtons) do
+        local isSelf = (btnData.name == tabName)
+        btnData.btn.TextColor3 = isSelf and Theme.AccentPinkLight or Theme.TextMuted
+        if btnData.indicator then
+            btnData.indicator.Visible = isSelf
+        end
+    end
+end
+
+for idx, tabName in ipairs(tabList) do
+    local btn = Instance.new("TextButton")
+    btn.Name = "TabBtn_" .. tabName
+    btn.LayoutOrder = idx
+    btn.Size = UDim2.new(0, 0, 1, 0)
+    btn.AutomaticSize = Enum.AutomaticSize.X
+    btn.BackgroundTransparency = 1
+    btn.Font = MainFont
+    btn.Text = tabName:sub(1, 1):upper() .. tabName:sub(2)
+    btn.TextColor3 = (tabName == currentTab) and Theme.AccentPinkLight or Theme.TextMuted
+    btn.TextSize = 12
+    btn.AutoButtonColor = false
+    btn.ZIndex = 13
+    btn.Parent = tabNavFrame
+
+    local padBtn = Instance.new("UIPadding")
+    padBtn.PaddingLeft = UDim.new(0, 4)
+    padBtn.PaddingRight = UDim.new(0, 4)
+    padBtn.Parent = btn
+
+    local indicator = Instance.new("Frame")
+    indicator.Size = UDim2.new(1, -4, 0, 1.5)
+    indicator.Position = UDim2.new(0, 2, 1, -1)
+    indicator.BackgroundColor3 = Theme.AccentPink
+    indicator.BorderSizePixel = 0
+    indicator.Visible = (tabName == currentTab)
+    indicator.ZIndex = 14
+    indicator.Parent = btn
+
+    local indGrad = Instance.new("UIGradient")
+    indGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.AccentPinkLight),
+        ColorSequenceKeypoint.new(1, Theme.AccentPinkDark)
+    })
+    indGrad.Parent = indicator
+
+    btn.MouseEnter:Connect(function()
+        if tabName ~= currentTab then
+            btn.TextColor3 = Theme.TextWhite
+        end
+    end)
+    btn.MouseLeave:Connect(function()
+        if tabName ~= currentTab then
+            btn.TextColor3 = Theme.TextMuted
+        end
+    end)
+
+    btn.MouseButton1Click:Connect(function()
+        switchTab(tabName)
+    end)
+
+    table.insert(tabButtons, {name = tabName, btn = btn, indicator = indicator})
+
+    local page = Instance.new("Frame")
+    page.Name = "Page_" .. tabName
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.Visible = (tabName == currentTab)
+    page.ZIndex = 13
+    page.Parent = tabContentFrame
+
+    local leftCol = Instance.new("ScrollingFrame")
+    leftCol.Name = "LeftCol"
+    leftCol.Size = UDim2.new(0.49, 0, 1, 0)
+    leftCol.Position = UDim2.new(0, 0, 0, 0)
+    leftCol.BackgroundTransparency = 1
+    leftCol.BorderSizePixel = 0
+    leftCol.ScrollBarThickness = 0
+    leftCol.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    leftCol.ZIndex = 14
+    leftCol.Parent = page
+    local lLayout = Instance.new("UIListLayout")
+    lLayout.Padding = UDim.new(0, 7)
+    lLayout.Parent = leftCol
+
+    local rightCol = Instance.new("ScrollingFrame")
+    rightCol.Name = "RightCol"
+    rightCol.Size = UDim2.new(0.49, 0, 1, 0)
+    rightCol.Position = UDim2.new(0.51, 0, 0, 0)
+    rightCol.BackgroundTransparency = 1
+    rightCol.BorderSizePixel = 0
+    rightCol.ScrollBarThickness = 0
+    rightCol.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    rightCol.ZIndex = 14
+    rightCol.Parent = page
+    local rLayout = Instance.new("UIListLayout")
+    rLayout.Padding = UDim.new(0, 7)
+    rLayout.Parent = rightCol
+
+    tabPages[tabName] = page
+end
+
+local function createGroupbox(parent, title, desc, bottomNote)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, -2, 0, 0)
+    card.AutomaticSize = Enum.AutomaticSize.Y
+    card.BackgroundColor3 = Theme.CardBg
+    card.BorderSizePixel = 0
+    card.ZIndex = 15
+    card.Parent = parent
+
+    local cGrad = Instance.new("UIGradient")
+    cGrad.Rotation = 90
+    cGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.CardBgTop),
+        ColorSequenceKeypoint.new(1, Theme.CardBgBottom)
+    })
+    cGrad.Parent = card
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Theme.BorderCard
+    stroke.Thickness = 1
+    stroke.Parent = card
+
+    local topPinkLine = Instance.new("Frame")
+    topPinkLine.Name = "TopAccentLine"
+    topPinkLine.Size = UDim2.new(1, 0, 0, 1.5)
+    topPinkLine.Position = UDim2.new(0, 0, 0, 0)
+    topPinkLine.BackgroundColor3 = Theme.AccentPink
+    topPinkLine.BorderSizePixel = 0
+    topPinkLine.ZIndex = 16
+    topPinkLine.Parent = card
+
+    local lGrad = Instance.new("UIGradient")
+    lGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.AccentPinkLight),
+        ColorSequenceKeypoint.new(1, Theme.AccentPinkDark)
+    })
+    lGrad.Parent = topPinkLine
+
+    local header = Instance.new("Frame")
+    header.Name = "Header"
+    header.Size = UDim2.new(1, 0, 0, desc and 32 or 20)
+    header.Position = UDim2.new(0, 0, 0, 1)
+    header.BackgroundTransparency = 1
+    header.ZIndex = 16
+    header.Parent = card
+
+    local titleLbl = Instance.new("TextLabel")
+    titleLbl.Name = "TitleLabel"
+    titleLbl.Size = UDim2.new(1, -12, 0, 16)
+    titleLbl.Position = UDim2.new(0, 6, 0, 2)
+    titleLbl.BackgroundTransparency = 1
+    titleLbl.Font = MainFont
+    titleLbl.Text = title
+    titleLbl.TextColor3 = Theme.TextWhite
+    titleLbl.TextSize = 12.5
+    titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+    titleLbl.ZIndex = 17
+    titleLbl.Parent = header
+
+    if desc then
+        local descLbl = Instance.new("TextLabel")
+        descLbl.Size = UDim2.new(1, -12, 0, 14)
+        descLbl.Position = UDim2.new(0, 6, 0, 17)
+        descLbl.BackgroundTransparency = 1
+        descLbl.Font = MainFont
+        descLbl.Text = desc
+        descLbl.TextColor3 = Theme.TextMuted
+        descLbl.TextSize = 10.5
+        descLbl.TextWrapped = true
+        descLbl.TextXAlignment = Enum.TextXAlignment.Left
+        descLbl.ZIndex = 17
+        descLbl.Parent = header
+    end
+
+    local content = Instance.new("Frame")
+    content.Name = "Content"
+    content.Size = UDim2.new(1, -12, 0, 0)
+    content.Position = UDim2.new(0, 6, 0, desc and 34 or 22)
+    content.AutomaticSize = Enum.AutomaticSize.Y
+    content.BackgroundTransparency = 1
+    content.ZIndex = 16
+    content.Parent = card
+
+    local cLayout = Instance.new("UIListLayout")
+    cLayout.Padding = UDim.new(0, 6)
+    cLayout.Parent = content
+
+    local cPad = Instance.new("UIPadding")
+    cPad.PaddingBottom = UDim.new(0, bottomNote and 3 or 7)
+    cPad.Parent = content
+
+    if bottomNote then
+        local noteLbl = Instance.new("TextLabel")
+        noteLbl.Size = UDim2.new(1, 0, 0, 22)
+        noteLbl.BackgroundTransparency = 1
+        noteLbl.Font = MainFont
+        noteLbl.Text = bottomNote
+        noteLbl.TextColor3 = Theme.TextDark
+        noteLbl.TextSize = 10
+        noteLbl.TextWrapped = true
+        noteLbl.TextXAlignment = Enum.TextXAlignment.Left
+        noteLbl.ZIndex = 17
+        noteLbl.Parent = content
+    end
+
+    return content
+end
+
+local function addCheckbox(parent, labelText, defaultVal, callback)
+    local state = defaultVal or false
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 16)
+    row.BackgroundTransparency = 1
+    row.ZIndex = 16
+    row.Parent = parent
+
+    local box = Instance.new("TextButton")
+    box.Size = UDim2.new(0, 13, 0, 13)
+    box.Position = UDim2.new(0, 0, 0.5, -6.5)
+    box.BackgroundColor3 = state and Theme.AccentPink or Theme.ControlBg
+    box.BorderSizePixel = 0
+    box.Text = ""
+    box.ZIndex = 17
+    box.Parent = row
+
+    local bStroke = Instance.new("UIStroke")
+    bStroke.Color = state and Theme.AccentPinkLight or Theme.BorderDark
+    bStroke.Thickness = 1
+    bStroke.Parent = box
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -20, 1, 0)
+    lbl.Position = UDim2.new(0, 20, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = MainFont
+    lbl.Text = labelText
+    lbl.TextColor3 = Theme.TextWhite
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 17
+    lbl.Parent = row
+
+    local function updateState(newVal)
+        state = newVal
+        box.BackgroundColor3 = state and Theme.AccentPink or Theme.ControlBg
+        bStroke.Color = state and Theme.AccentPinkLight or Theme.BorderDark
+        if type(callback) == "function" then callback(state) end
+    end
+
+    box.MouseButton1Click:Connect(function()
+        updateState(not state)
+    end)
+
+    return {
+        Set = updateState,
+        Get = function() return state end
+    }
+end
+
+local function addDropdown(parent, labelText, options, defaultIdx, callback)
+    local selectedIdx = defaultIdx or 1
+    local isOpen = false
+
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, 0, 0, 34)
+    container.BackgroundTransparency = 1
+    container.ZIndex = 16
+    container.Parent = parent
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 13)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = MainFont
+    lbl.Text = labelText
+    lbl.TextColor3 = Theme.TextMuted
+    lbl.TextSize = 11.5
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 17
+    lbl.Parent = container
+
+    local box = Instance.new("TextButton")
+    box.Size = UDim2.new(1, 0, 0, 20)
+    box.Position = UDim2.new(0, 0, 0, 14)
+    box.BackgroundColor3 = Theme.ControlBg
+    box.BorderSizePixel = 0
+    box.Font = MainFont
+    box.Text = "  " .. options[selectedIdx]
+    box.TextColor3 = Theme.TextWhite
+    box.TextSize = 11.5
+    box.TextXAlignment = Enum.TextXAlignment.Left
+    box.ZIndex = 17
+    box.Parent = container
+
+    local bStroke = Instance.new("UIStroke")
+    bStroke.Color = Theme.BorderDark
+    bStroke.Thickness = 1
+    bStroke.Parent = box
+
+    local chevron = Instance.new("TextLabel")
+    chevron.Size = UDim2.new(0, 14, 1, 0)
+    chevron.Position = UDim2.new(1, -16, 0, 0)
+    chevron.BackgroundTransparency = 1
+    chevron.Font = Enum.Font.GothamBold
+    chevron.Text = "▼"
+    chevron.TextColor3 = Theme.AccentPink
+    chevron.TextSize = 8.5
+    chevron.ZIndex = 18
+    chevron.Parent = box
+
+    local listFrame = Instance.new("ScrollingFrame")
+    listFrame.Name = "DropdownMenu_" .. labelText:gsub("%s+", "")
+    listFrame.BackgroundColor3 = Theme.CardBg
+    listFrame.BorderSizePixel = 0
+    listFrame.ScrollBarThickness = 2.5
+    listFrame.ScrollBarImageColor3 = Theme.AccentPink
+    listFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    listFrame.ZIndex = 1001
+    listFrame.Visible = false
+    listFrame.Parent = dropdownOverlay
+
+    local lStroke = Instance.new("UIStroke")
+    lStroke.Color = Theme.BorderPinkDark
+    lStroke.Thickness = 1
+    lStroke.Parent = listFrame
+
+    local lGrad = Instance.new("UIGradient")
+    lGrad.Rotation = 90
+    lGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.CardBgTop),
+        ColorSequenceKeypoint.new(1, Theme.CardBgBottom)
+    })
+    lGrad.Parent = listFrame
+
+    local optLayout = Instance.new("UIListLayout")
+    optLayout.Padding = UDim.new(0, 1)
+    optLayout.Parent = listFrame
+
+    local function closeDropdown()
+        isOpen = false
+        listFrame.Visible = false
+        chevron.Text = "▼"
+        bStroke.Color = Theme.BorderDark
+        if activeDropdownClose == closeDropdown then
+            activeDropdownClose = nil
+        end
+    end
+
+    local function refreshOptions()
+        for _, child in ipairs(listFrame:GetChildren()) do
+            if child:IsA("TextButton") then child:Destroy() end
+        end
+
+        for idx, optName in ipairs(options) do
+            local optBtn = Instance.new("TextButton")
+            optBtn.Size = UDim2.new(1, 0, 0, 20)
+            optBtn.BackgroundColor3 = (idx == selectedIdx) and Theme.ButtonBg or Color3.fromRGB(0, 0, 0)
+            optBtn.BackgroundTransparency = (idx == selectedIdx) and 0 or 1
+            optBtn.BorderSizePixel = 0
+            optBtn.Font = MainFont
+            optBtn.Text = "  " .. optName
+            optBtn.TextColor3 = (idx == selectedIdx) and Theme.AccentPinkLight or Theme.TextWhite
+            optBtn.TextSize = 11.5
+            optBtn.TextXAlignment = Enum.TextXAlignment.Left
+            optBtn.ZIndex = 1002
+            optBtn.Parent = listFrame
+
+            optBtn.MouseEnter:Connect(function()
+                if idx ~= selectedIdx then
+                    optBtn.BackgroundTransparency = 0.5
+                    optBtn.BackgroundColor3 = Theme.ButtonHoverBg
+                end
+            end)
+            optBtn.MouseLeave:Connect(function()
+                if idx ~= selectedIdx then
+                    optBtn.BackgroundTransparency = 1
+                end
+            end)
+
+            optBtn.MouseButton1Click:Connect(function()
+                selectedIdx = idx
+                box.Text = "  " .. optName
+                closeDropdown()
+                if type(callback) == "function" then callback(optName, idx) end
+            end)
+        end
+    end
+
+    local function openDropdown()
+        if activeDropdownClose and activeDropdownClose ~= closeDropdown then
+            activeDropdownClose()
+        end
+
+        refreshOptions()
+        local boxPos = box.AbsolutePosition
+        local boxSize = box.AbsoluteSize
+        local menuHeight = math.min(#options * 21, 140)
+
+        listFrame.Position = UDim2.new(0, boxPos.X, 0, boxPos.Y + boxSize.Y + 2)
+        listFrame.Size = UDim2.new(0, boxSize.X, 0, menuHeight)
+        listFrame.Visible = true
+        isOpen = true
+        chevron.Text = "▲"
+        bStroke.Color = Theme.BorderPink
+
+        activeDropdownClose = function(clickPos)
+            if clickPos then
+                local menuPos = listFrame.AbsolutePosition
+                local menuSize = listFrame.AbsoluteSize
+                local inMenu = clickPos.X >= menuPos.X and clickPos.X <= (menuPos.X + menuSize.X) and clickPos.Y >= menuPos.Y and clickPos.Y <= (menuPos.Y + menuSize.Y)
+                local inBox = clickPos.X >= boxPos.X and clickPos.X <= (boxPos.X + boxSize.X) and clickPos.Y >= boxPos.Y and clickPos.Y <= (boxPos.Y + boxSize.Y)
+                if not inMenu and not inBox then
+                    closeDropdown()
+                end
+            else
+                closeDropdown()
+            end
+        end
+    end
+
+    box.MouseButton1Click:Connect(function()
+        if isOpen then
+            closeDropdown()
+        else
+            openDropdown()
+        end
+    end)
+
+    return {
+        Set = function(valOrIdx)
+            local targetIdx = 1
+            if type(valOrIdx) == "number" then
+                targetIdx = math.clamp(valOrIdx, 1, #options)
+            elseif type(valOrIdx) == "string" then
+                for i, name in ipairs(options) do
+                    if name == valOrIdx then
+                        targetIdx = i
+                        break
+                    end
+                end
+            end
+            selectedIdx = targetIdx
+            box.Text = "  " .. options[selectedIdx]
+            if type(callback) == "function" then callback(options[selectedIdx], selectedIdx) end
+        end,
+        SetOptions = function(newOptions, newSelected)
+            options = newOptions
+            local targetIdx = 1
+            if type(newSelected) == "number" then
+                targetIdx = math.clamp(newSelected, 1, #options)
+            elseif type(newSelected) == "string" then
+                for i, name in ipairs(options) do
+                    if name == newSelected then
+                        targetIdx = i
+                        break
+                    end
+                end
+            end
+            selectedIdx = targetIdx
+            box.Text = "  " .. (options[selectedIdx] or "None")
+        end,
+        Get = function()
+            return options[selectedIdx]
+        end
+    }
+end
+
+local function addTextbox(parent, labelText, defaultVal, placeholder, callback)
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, 0, 0, 33)
+    container.BackgroundTransparency = 1
+    container.ZIndex = 16
+    container.Parent = parent
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 12)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = MainFont
+    lbl.Text = labelText
+    lbl.TextColor3 = Theme.TextMuted
+    lbl.TextSize = 11.5
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 17
+    lbl.Parent = container
+
+    local tb = Instance.new("TextBox")
+    tb.Size = UDim2.new(1, 0, 0, 19)
+    tb.Position = UDim2.new(0, 0, 0, 13)
+    tb.BackgroundColor3 = Theme.ControlBg
+    tb.BorderSizePixel = 0
+    tb.Font = MainFont
+    tb.PlaceholderText = placeholder or ""
+    tb.PlaceholderColor3 = Theme.TextDark
+    tb.Text = defaultVal or ""
+    tb.TextColor3 = Theme.TextWhite
+    tb.TextSize = 12
+    tb.TextXAlignment = Enum.TextXAlignment.Left
+    tb.ZIndex = 17
+    tb.Parent = container
+
+    local tPad = Instance.new("UIPadding")
+    tPad.PaddingLeft = UDim.new(0, 6)
+    tPad.Parent = tb
+
+    local tbStroke = Instance.new("UIStroke")
+    tbStroke.Color = Theme.BorderDark
+    tbStroke.Thickness = 1
+    tbStroke.Parent = tb
+
+    tb.Focused:Connect(function() tbStroke.Color = Theme.BorderPink end)
+    tb.FocusLost:Connect(function()
+        tbStroke.Color = Theme.BorderDark
+        if type(callback) == "function" then callback(tb.Text) end
+    end)
+
+    return {
+        Set = function(txt)
+            tb.Text = tostring(txt)
+            if type(callback) == "function" then callback(tb.Text) end
+        end,
+        Get = function()
+            return tb.Text
+        end
+    }
+end
+
+local uiRegistry = {}
+
+local function addButton(parent, btnText, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 22)
+    btn.BackgroundColor3 = Theme.ButtonBg
+    btn.BorderSizePixel = 0
+    btn.Font = MainFont
+    btn.Text = btnText
+    btn.TextColor3 = Theme.TextWhite
+    btn.TextSize = 12
+    btn.AutoButtonColor = false
+    btn.ZIndex = 17
+    btn.Parent = parent
+
+    local bStroke = Instance.new("UIStroke")
+    bStroke.Color = Theme.ButtonBorder
+    bStroke.Thickness = 1
+    bStroke.Parent = btn
+
+    btn.MouseEnter:Connect(function()
+        btn.BackgroundColor3 = Theme.ButtonHoverBg
+        bStroke.Color = Theme.BorderPinkDark
+    end)
+    btn.MouseLeave:Connect(function()
+        btn.BackgroundColor3 = Theme.ButtonBg
+        bStroke.Color = Theme.ButtonBorder
+    end)
+
+    btn.MouseButton1Click:Connect(function()
+        if type(callback) == "function" then callback() end
+    end)
+    return btn
+end
+
+local function SerializeConfig()
+    local tbl = {}
+    for k, v in pairs(Config) do
+        if typeof(v) == "EnumItem" then
+            tbl[k] = { __type = "EnumItem", enumType = tostring(v.EnumType), name = v.Name }
+        elseif typeof(v) == "Color3" then
+            tbl[k] = { __type = "Color3", r = v.R, g = v.G, b = v.B }
+        elseif typeof(v) == "Vector3" then
+            tbl[k] = { __type = "Vector3", x = v.X, y = v.Y, z = v.Z }
+        else
+            tbl[k] = v
+        end
+    end
+    return tbl
+end
+
+local function DeserializeConfig(data)
+    local res = {}
+    for k, v in pairs(data) do
+        if type(v) == "table" and v.__type == "EnumItem" then
+            local grp = Enum[v.enumType]
+            if grp and grp[v.name] then
+                res[k] = grp[v.name]
+            end
+        elseif type(v) == "table" and v.__type == "Color3" then
+            res[k] = Color3.new(v.r, v.g, v.b)
+        elseif type(v) == "table" and v.__type == "Vector3" then
+            res[k] = Vector3.new(v.x, v.y, v.z)
+        else
+            res[k] = v
+        end
+    end
+    return res
+end
+
+local ProfileSystem = {
+    current = "default",
+    autoload = "default",
+    names = { "default" },
+    profiles = {},
+    nameInput = nil,
+    dropdown = nil,
+    autoLoadLabel = nil,
+    defaultProfiles = {
+        ["default"] = {
+            MenuKey = Enum.KeyCode.RightControl,
+            MobileToggle = false
+        }
+    }
+}
+
+function ProfileSystem.readStore()
+    ensureKerrHubFolder()
+    local ok, res = pcall(function()
+        if readfile and isfile and isfile(KERRHUB_CONFIG_PATH) then
+            local raw = readfile(KERRHUB_CONFIG_PATH)
+            return HttpService:JSONDecode(raw)
+        end
+        return nil
+    end)
+    if ok and type(res) == "table" then
+        if type(res.profiles) == "table" then
+            ProfileSystem.profiles = res.profiles
+            ProfileSystem.autoload = tostring(res.autoload or "default")
+        else
+            ProfileSystem.profiles = { ["default"] = res }
+            ProfileSystem.autoload = "default"
+        end
+    else
+        ProfileSystem.profiles = {}
+        ProfileSystem.autoload = "default"
+    end
+
+    for pName, pData in pairs(ProfileSystem.defaultProfiles) do
+        if not ProfileSystem.profiles[pName] then
+            local copy = {}
+            for k, v in pairs(pData) do copy[k] = v end
+            ProfileSystem.profiles[pName] = copy
+        end
+    end
+
+    local list = {}
+    for name, _ in pairs(ProfileSystem.profiles) do
+        table.insert(list, tostring(name))
+    end
+    table.sort(list)
+    if #list == 0 then
+        list = { "default" }
+    end
+    ProfileSystem.names = list
+
+    local found = false
+    for _, name in ipairs(ProfileSystem.names) do
+        if name == ProfileSystem.autoload then
+            found = true
+            break
+        end
+    end
+    if not found then
+        ProfileSystem.autoload = "default"
+    end
+    ProfileSystem.current = ProfileSystem.autoload
+
+    if not (isfile and isfile(KERRHUB_CONFIG_PATH)) then
+        ProfileSystem.writeStore()
+    end
+end
+
+function ProfileSystem.writeStore()
+    if not writefile then return false end
+    ensureKerrHubFolder()
+    local store = {
+        autoload = ProfileSystem.autoload or "default",
+        profiles = ProfileSystem.profiles
+    }
+    local ok = pcall(function()
+        local json = HttpService:JSONEncode(store)
+        writefile(KERRHUB_CONFIG_PATH, json)
+    end)
+    return ok
+end
+
+function ProfileSystem.applyProfile(pName, notify)
+    pName = tostring(pName or ProfileSystem.current or "default")
+    local data = ProfileSystem.profiles[pName]
+    if not data then
+        if notify then
+            ShowNotification("KerrHub", "Profile not found: " .. pName, "WARN", 2.5)
+        end
+        return false
+    end
+
+    local res = DeserializeConfig(data)
+    for k, v in pairs(res) do
+        Config[k] = v
+        if uiRegistry[k] and uiRegistry[k].Set then
+            pcall(function() uiRegistry[k].Set(v) end)
+        end
+    end
+
+    ProfileSystem.current = pName
+    if ProfileSystem.nameInput and ProfileSystem.nameInput.Set then
+        ProfileSystem.nameInput.Set(pName)
+    end
+    if ProfileSystem.dropdown and ProfileSystem.dropdown.Set then
+        ProfileSystem.dropdown.Set(pName)
+    end
+    if notify then
+        ShowNotification("KerrHub", "Loaded profile: " .. pName, "SUCCESS", 2.5)
+    end
+    return true
+end
+
+function ProfileSystem.saveProfile(pName)
+    local rawName = pName or (ProfileSystem.nameInput and ProfileSystem.nameInput.Get and ProfileSystem.nameInput.Get())
+    if not rawName or rawName:gsub("%s+", "") == "" then
+        rawName = ProfileSystem.current or "default"
+    end
+    local cleanName = rawName:match("^%s*(.-)%s*$")
+    ProfileSystem.profiles[cleanName] = SerializeConfig()
+    ProfileSystem.current = cleanName
+
+    local list = {}
+    for name, _ in pairs(ProfileSystem.profiles) do
+        table.insert(list, tostring(name))
+    end
+    table.sort(list)
+    ProfileSystem.names = list
+
+    ProfileSystem.writeStore()
+    if ProfileSystem.dropdown and ProfileSystem.dropdown.SetOptions then
+        ProfileSystem.dropdown.SetOptions(ProfileSystem.names, cleanName)
+    end
+    if ProfileSystem.nameInput and ProfileSystem.nameInput.Set then
+        ProfileSystem.nameInput.Set(cleanName)
+    end
+    ShowNotification("KerrHub", "Saved profile: " .. cleanName, "SUCCESS", 2.5)
+end
+
+function ProfileSystem.setAutoload(pName)
+    local target = pName or ProfileSystem.current or "default"
+    if not ProfileSystem.profiles[target] then
+        ProfileSystem.profiles[target] = SerializeConfig()
+    end
+    ProfileSystem.autoload = target
+    ProfileSystem.writeStore()
+    if ProfileSystem.autoLoadLabel then
+        ProfileSystem.autoLoadLabel.Text = "Auto-load on start: " .. target
+    end
+    ShowNotification("KerrHub", "Auto-load set to: " .. target, "SUCCESS", 2.5)
+end
+
+function ProfileSystem.deleteProfile(pName)
+    local target = pName or ProfileSystem.current
+    if #ProfileSystem.names <= 1 then
+        ShowNotification("KerrHub", "Cannot delete only remaining profile.", "WARN", 2.5)
+        return
+    end
+
+    ProfileSystem.profiles[target] = nil
+    local list = {}
+    for name, _ in pairs(ProfileSystem.profiles) do
+        table.insert(list, tostring(name))
+    end
+    table.sort(list)
+    ProfileSystem.names = list
+
+    if ProfileSystem.autoload == target then
+        ProfileSystem.autoload = ProfileSystem.names[1]
+    end
+    ProfileSystem.current = ProfileSystem.names[1]
+
+    ProfileSystem.writeStore()
+    if ProfileSystem.dropdown and ProfileSystem.dropdown.SetOptions then
+        ProfileSystem.dropdown.SetOptions(ProfileSystem.names, ProfileSystem.current)
+    end
+    if ProfileSystem.nameInput and ProfileSystem.nameInput.Set then
+        ProfileSystem.nameInput.Set(ProfileSystem.current)
+    end
+    if ProfileSystem.autoLoadLabel then
+        ProfileSystem.autoLoadLabel.Text = "Auto-load on start: " .. ProfileSystem.autoload
+    end
+    ProfileSystem.applyProfile(ProfileSystem.current, false)
+    ShowNotification("KerrHub", "Deleted profile: " .. target, "INFO", 2.5)
+end
+
+ProfileSystem.readStore()
+
+local pageSetting = tabPages["setting"]
+local cfgLeft = pageSetting:FindFirstChild("LeftCol")
+local cfgRight = pageSetting:FindFirstChild("RightCol")
+
+local gbConfig = createGroupbox(cfgLeft, "Profiles")
+
+ProfileSystem.nameInput = addTextbox(gbConfig, "Profile name", ProfileSystem.current, "Profile name...", function(txt)
+    ProfileSystem.current = txt
+end)
+
+ProfileSystem.dropdown = addDropdown(gbConfig, "Select profile", ProfileSystem.names, 1, function(selected)
+    ProfileSystem.current = selected
+    if ProfileSystem.nameInput and ProfileSystem.nameInput.Set then
+        ProfileSystem.nameInput.Set(selected)
+    end
+end)
+
+addButton(gbConfig, "Save profile", function()
+    ProfileSystem.saveProfile()
+end)
+
+addButton(gbConfig, "Load profile", function()
+    ProfileSystem.applyProfile(ProfileSystem.current, true)
+end)
+
+addButton(gbConfig, "Set as auto-load", function()
+    ProfileSystem.setAutoload(ProfileSystem.current)
+end)
+
+addButton(gbConfig, "Delete profile", function()
+    ProfileSystem.deleteProfile(ProfileSystem.current)
+end)
+
+ProfileSystem.autoLoadLabel = Instance.new("TextLabel")
+ProfileSystem.autoLoadLabel.Size = UDim2.new(1, 0, 0, 16)
+ProfileSystem.autoLoadLabel.BackgroundTransparency = 1
+ProfileSystem.autoLoadLabel.Font = MainFont
+ProfileSystem.autoLoadLabel.Text = "Auto-load on start: " .. ProfileSystem.autoload
+ProfileSystem.autoLoadLabel.TextColor3 = Theme.AccentPinkLight
+ProfileSystem.autoLoadLabel.TextSize = 11.5
+ProfileSystem.autoLoadLabel.TextXAlignment = Enum.TextXAlignment.Left
+ProfileSystem.autoLoadLabel.ZIndex = 17
+ProfileSystem.autoLoadLabel.Parent = gbConfig
+
+addButton(gbConfig, "Unload script", UnloadScript)
+
+local gbShortcuts = createGroupbox(cfgRight, "Keybinds & Info")
+local kbMenu = Instance.new("TextLabel")
+kbMenu.Size = UDim2.new(1, 0, 0, 16)
+kbMenu.BackgroundTransparency = 1
+kbMenu.Font = MainFont
+kbMenu.Text = "Menu Toggle: RightControl"
+kbMenu.TextColor3 = Theme.TextWhite
+kbMenu.TextSize = 12
+kbMenu.TextXAlignment = Enum.TextXAlignment.Left
+kbMenu.ZIndex = 17
+kbMenu.Parent = gbShortcuts
+
+local folderInfo = Instance.new("TextLabel")
+folderInfo.Size = UDim2.new(1, 0, 0, 16)
+folderInfo.BackgroundTransparency = 1
+folderInfo.Font = MainFont
+folderInfo.Text = "Folder: " .. KERRHUB_FOLDER .. "/"
+folderInfo.TextColor3 = Theme.TextMuted
+folderInfo.TextSize = 11.5
+folderInfo.TextXAlignment = Enum.TextXAlignment.Left
+folderInfo.ZIndex = 17
+folderInfo.Parent = gbShortcuts
+
+uiRegistry["MobileToggle"] = addCheckbox(gbShortcuts, "Mobile toggle button", Config.MobileToggle, function(v)
+    Config.MobileToggle = v
+    local mBtn = screenGui:FindFirstChild("KerrHubMobileToggle")
+    if mBtn then mBtn.Visible = v end
+end)
+
+pcall(function()
+    ProfileSystem.applyProfile(ProfileSystem.autoload, false)
+end)
+
+local function setupSearch()
+    local searchItems = {}
+    for tName, page in pairs(tabPages) do
+        for _, colName in ipairs({"LeftCol", "RightCol"}) do
+            local col = page:FindFirstChild(colName)
+            if col then
+                for _, card in ipairs(col:GetChildren()) do
+                    if card:IsA("Frame") then
+                        local header = card:FindFirstChild("Header")
+                        local titleLbl = header and (header:FindFirstChild("TitleLabel") or header:FindFirstChildWhichIsA("TextLabel"))
+                        local cardTitle = titleLbl and titleLbl.Text or ""
+                        local content = card:FindFirstChild("Content")
+                        local controls = {}
+                        if content then
+                            for _, ctrl in ipairs(content:GetChildren()) do
+                                if ctrl:IsA("Frame") or ctrl:IsA("TextButton") then
+                                    local lbl = ctrl:FindFirstChildWhichIsA("TextLabel") or (ctrl:IsA("TextButton") and ctrl)
+                                    local ctrlName = lbl and lbl.Text or ""
+                                    if ctrlName ~= "" then
+                                        table.insert(controls, {
+                                            element = ctrl,
+                                            name = ctrlName
+                                        })
+                                    end
+                                end
+                            end
+                        end
+                        table.insert(searchItems, {
+                            tab = tName,
+                            page = page,
+                            card = card,
+                            cardTitle = cardTitle,
+                            controls = controls
+                        })
+                    end
+                end
+            end
+        end
+    end
+
+    local searchDropdown = Instance.new("ScrollingFrame")
+    searchDropdown.Name = "SearchDropdown"
+    searchDropdown.Size = UDim2.new(0, 180, 0, 0)
+    searchDropdown.Position = UDim2.new(1, -210, 0, 26)
+    searchDropdown.BackgroundColor3 = Theme.CardBg
+    searchDropdown.BorderSizePixel = 0
+    searchDropdown.ScrollBarThickness = 2
+    searchDropdown.ScrollBarImageColor3 = Theme.AccentPink
+    searchDropdown.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    searchDropdown.ZIndex = 1005
+    searchDropdown.Visible = false
+    searchDropdown.Parent = dropdownOverlay
+
+    local sdStroke = Instance.new("UIStroke")
+    sdStroke.Color = Theme.BorderPink
+    sdStroke.Thickness = 1
+    sdStroke.Parent = searchDropdown
+
+    local sdLayout = Instance.new("UIListLayout")
+    sdLayout.Padding = UDim.new(0, 1)
+    sdLayout.Parent = searchDropdown
+
+    local function filterUI(query)
+        query = query:lower():match("^%s*(.-)%s*$")
+        if not query or query == "" then
+            searchDropdown.Visible = false
+            for _, item in ipairs(searchItems) do
+                item.card.Visible = true
+                for _, ctrl in ipairs(item.controls) do
+                    ctrl.element.Visible = true
+                end
+            end
+            for _, btnData in ipairs(tabButtons) do
+                local isSelf = (btnData.name == currentTab)
+                btnData.btn.TextColor3 = isSelf and Theme.AccentPinkLight or Theme.TextMuted
+            end
+            return
+        end
+
+        for _, child in ipairs(searchDropdown:GetChildren()) do
+            if child:IsA("TextButton") then child:Destroy() end
+        end
+
+        local matchingTabs = {}
+        local dropdownMatches = 0
+
+        for _, item in ipairs(searchItems) do
+            local cardMatches = item.cardTitle:lower():find(query, 1, true) ~= nil
+            local anyCtrlMatch = false
+
+            for _, ctrl in ipairs(item.controls) do
+                local cMatch = cardMatches or (ctrl.name:lower():find(query, 1, true) ~= nil)
+                ctrl.element.Visible = cMatch
+                if cMatch then
+                    anyCtrlMatch = true
+                    if dropdownMatches < 8 and (ctrl.name:lower():find(query, 1, true) ~= nil) then
+                        dropdownMatches = dropdownMatches + 1
+                        local btn = Instance.new("TextButton")
+                        btn.Size = UDim2.new(1, 0, 0, 22)
+                        btn.BackgroundColor3 = Theme.ControlBg
+                        btn.BackgroundTransparency = 0.5
+                        btn.BorderSizePixel = 0
+                        btn.Font = MainFont
+                        btn.Text = "  " .. ctrl.name .. "  [" .. item.tab:upper() .. "]"
+                        btn.TextColor3 = Theme.TextWhite
+                        btn.TextSize = 10.5
+                        btn.TextXAlignment = Enum.TextXAlignment.Left
+                        btn.ZIndex = 1006
+                        btn.Parent = searchDropdown
+
+                        btn.MouseEnter:Connect(function()
+                            btn.BackgroundColor3 = Theme.ButtonHoverBg
+                            btn.TextColor3 = Theme.AccentPinkLight
+                        end)
+                        btn.MouseLeave:Connect(function()
+                            btn.BackgroundColor3 = Theme.ControlBg
+                            btn.TextColor3 = Theme.TextWhite
+                        end)
+                        btn.MouseButton1Click:Connect(function()
+                            switchTab(item.tab)
+                            searchDropdown.Visible = false
+                        end)
+                    end
+                end
+            end
+
+            item.card.Visible = cardMatches or anyCtrlMatch
+            if cardMatches or anyCtrlMatch then
+                matchingTabs[item.tab] = true
+            end
+        end
+
+        for _, btnData in ipairs(tabButtons) do
+            if matchingTabs[btnData.name] then
+                btnData.btn.TextColor3 = Theme.AccentPinkLight
+            else
+                btnData.btn.TextColor3 = Color3.fromRGB(60, 60, 65)
+            end
+        end
+
+        if not matchingTabs[currentTab] then
+            for _, tName in ipairs(tabList) do
+                if matchingTabs[tName] then
+                    switchTab(tName)
+                    break
+                end
+            end
+        end
+
+        if dropdownMatches > 0 then
+            local boxPos = searchBox.AbsolutePosition
+            local boxSize = searchBox.AbsoluteSize
+            searchDropdown.Position = UDim2.new(0, boxPos.X - 50, 0, boxPos.Y + boxSize.Y + 3)
+            searchDropdown.Size = UDim2.new(0, 210, 0, math.min(dropdownMatches * 23, 140))
+            searchDropdown.Visible = true
+        else
+            searchDropdown.Visible = false
+        end
+    end
+
+    searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        filterUI(searchBox.Text)
+    end)
+end
+
+setupSearch()
+
+local cornerGrip = Instance.new("Frame")
+cornerGrip.Name = "CornerGrip"
+cornerGrip.Size = UDim2.new(0, 14, 0, 14)
+cornerGrip.Position = UDim2.new(1, -15, 1, -15)
+cornerGrip.BackgroundTransparency = 1
+cornerGrip.BorderSizePixel = 0
+cornerGrip.ZIndex = 25
+cornerGrip.Parent = mainWindow
+
+for i = 1, 14 do
+    local slice = Instance.new("Frame")
+    slice.Name = "Slice_" .. i
+    slice.Size = UDim2.new(0, 1, 0, i)
+    slice.Position = UDim2.new(0, i - 1, 1, -i)
+    slice.BackgroundColor3 = Theme.AccentGreen
+    slice.BorderSizePixel = 0
+    slice.ZIndex = 26
+    slice.Parent = cornerGrip
+end
+
+do
+    local mBtn = Instance.new("TextButton")
+    mBtn.Name = "KerrHubMobileToggle"
+    mBtn.Size = UDim2.new(0, 36, 0, 36)
+    mBtn.Position = UDim2.new(0, 16, 0, 50)
+    mBtn.BackgroundColor3 = Theme.ButtonBg
+    mBtn.BorderSizePixel = 0
+    mBtn.Font = MainFont
+    mBtn.Text = "K"
+    mBtn.TextColor3 = Theme.AccentPinkLight
+    mBtn.TextSize = 16
+    mBtn.ZIndex = 50
+    mBtn.Visible = (Config.MobileToggle == true or (Config.MobileToggle == nil and UserInputService.TouchEnabled))
+    mBtn.Parent = screenGui
+    table.insert(cleanUpInstances, mBtn)
+
+    Instance.new("UICorner", mBtn).CornerRadius = UDim.new(0, 8)
+    local mStroke = Instance.new("UIStroke")
+    mStroke.Color = Theme.AccentPink
+    mStroke.Thickness = 1.2
+    mStroke.Parent = mBtn
+
+    local mDragging = false
+    local mDragStart, mStartPos
+    mBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            mDragging = true
+            mDragStart = input.Position
+            mStartPos = mBtn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then mDragging = false end
+            end)
+        end
+    end)
+    table.insert(activeConnections, UserInputService.InputChanged:Connect(function(input)
+        if mDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - mDragStart
+            mBtn.Position = UDim2.new(mStartPos.X.Scale, mStartPos.X.Offset + delta.X, mStartPos.Y.Scale, mStartPos.Y.Offset + delta.Y)
+        end
+    end))
+    mBtn.MouseButton1Click:Connect(function()
+        setMenuVisible(not mainWindow.Visible)
+    end)
+end
+
+table.insert(activeConnections, UserInputService.InputBegan:Connect(function(input, gpe)
+    if input.KeyCode == Config.MenuKey then
+        setMenuVisible(not mainWindow.Visible)
+        return
+    end
+end))
+
+local fpsFrameCount = 0
+local lastFpsSampleTime = tick()
+local liveFps = 60
+local livePing = 0
+
+table.insert(activeConnections, RunService.RenderStepped:Connect(function()
+    if not isRunning then return end
+
+    if mainWindow.Visible then
+        UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+        UserInputService.MouseIconEnabled = true
+        if frozenCameraCFrame then
+            Camera.CFrame = frozenCameraCFrame
+        else
+            frozenCameraCFrame = Camera.CFrame
+        end
+        if frozenCameraFOV then
+            Camera.FieldOfView = frozenCameraFOV
+        else
+            frozenCameraFOV = Camera.FieldOfView
+        end
+
+        local c = LocalPlayer.Character
+        local r = c and c:FindFirstChild("HumanoidRootPart")
+        if r then
+            r.AssemblyLinearVelocity = Vector3.new(0, math.min(r.AssemblyLinearVelocity.Y, 0), 0)
+        end
+    end
+
+    fpsFrameCount = fpsFrameCount + 1
+    local curTime = tick()
+    if curTime - lastFpsSampleTime >= 0.25 then
+        liveFps = math.floor(fpsFrameCount / (curTime - lastFpsSampleTime) + 0.5)
+        fpsFrameCount = 0
+        lastFpsSampleTime = curTime
+
+        pcall(function()
+            if LocalPlayer and LocalPlayer.GetNetworkPing then
+                livePing = math.floor(LocalPlayer:GetNetworkPing() * 1000 + 0.5)
+            else
+                local stats = game:GetService("Stats")
+                local net = stats and stats:FindFirstChild("Network")
+                local sStats = net and net:FindFirstChild("ServerStatsItem")
+                local pingItem = sStats and sStats:FindFirstChild("Data Ping")
+                if pingItem then livePing = math.floor(pingItem:GetValue() + 0.5) end
+            end
+        end)
+
+        if wmLbl and wmLbl.Parent then
+            wmLbl.Text = '<b>K</b>  |  <font color="#e27898">kerr.hub</font>  |  ' .. tostring(liveFps) .. ' fps  |  ' .. tostring(livePing) .. ' ms'
+        end
+    end
+end))
+
+setMenuVisible(true)
+ShowNotification("KerrHub", "Loaded KerrHub successfully.", "SUCCESS", 4)
