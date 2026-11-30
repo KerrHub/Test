@@ -1,11 +1,11 @@
--- Kerr Hub UI (Windows + Mobile Compatible + Customer Background + Glowing Test Button)
+-- Kerr Hub UI (Windows + Mobile Compatible + Custom GitHub Raw Background)
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local CoreGui = game:GetService("CoreGui")
 
-local BACKGROUND_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/main/_.jpeg"
+local BACKGROUND_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/_.jpeg"
 
 local player = Players.LocalPlayer
 if not player then
@@ -43,21 +43,6 @@ local function getUiParent()
 	return player:WaitForChild("PlayerGui", 10)
 end
 
--- Safe custom asset resolver for executors
-local function resolveBackgroundImage(url)
-	local fetchFn = (typeof(getcustomasset) == "function" and getcustomasset)
-		or (typeof(getsynasset) == "function" and getsynasset)
-
-	if fetchFn then
-		local ok, assetId = pcall(fetchFn, url)
-		if ok and typeof(assetId) == "string" and assetId ~= "" then
-			return assetId
-		end
-	end
-
-	return url
-end
-
 local parentTarget = getUiParent()
 if not parentTarget then
 	return
@@ -73,13 +58,11 @@ local Theme = {
 	Background = Color3.fromRGB(18, 19, 24),
 	Panel = Color3.fromRGB(25, 27, 34),
 	PanelHover = Color3.fromRGB(32, 35, 44),
-	Overlay = Color3.fromRGB(14, 15, 20),
 	Accent = Color3.fromRGB(99, 102, 241),
 	AccentSoft = Color3.fromRGB(67, 56, 202),
 	Text = Color3.fromRGB(241, 245, 249),
 	White = Color3.fromRGB(255, 255, 255),
 	Pink = Color3.fromRGB(244, 114, 182),
-	PinkBright = Color3.fromRGB(251, 166, 210),
 	SubText = Color3.fromRGB(148, 163, 184),
 	Border = Color3.fromRGB(42, 46, 58),
 	ToggleOff = Color3.fromRGB(51, 65, 85),
@@ -150,6 +133,37 @@ local function makeDraggable(dragHandle, targetFrame, canDragFn)
 	end)
 end
 
+-- Custom Asset Loader for GitHub Raw Image
+local function loadCustomBackground(url)
+	if typeof(writefile) ~= "function" or typeof(getcustomasset) ~= "function" then
+		return nil
+	end
+
+	local ok, assetId = pcall(function()
+		local folderName = "KerrHub"
+		local filePath = folderName .. "/kerr_bg.jpeg"
+
+		if typeof(isfolder) == "function" and typeof(makefolder) == "function" then
+			if not isfolder(folderName) then
+				makefolder(folderName)
+			end
+		end
+
+		local body = game:HttpGet(url)
+		if typeof(body) ~= "string" or #body == 0 then
+			return nil
+		end
+
+		writefile(filePath, body)
+		return getcustomasset(filePath)
+	end)
+
+	if ok and typeof(assetId) == "string" and #assetId > 0 then
+		return assetId
+	end
+	return nil
+end
+
 -- ScreenGui Setup
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "KerrHubUI"
@@ -168,7 +182,7 @@ notifFrame.AnchorPoint = isMobile and Vector2.new(1, 0) or Vector2.new(0.5, 0)
 notifFrame.Size = isMobile and UDim2.new(0, 260, 0, 44) or UDim2.new(0, 310, 0, 46)
 notifFrame.Position = notifHiddenPos
 notifFrame.BackgroundColor3 = Theme.Panel
-notifFrame.ZIndex = 20
+notifFrame.ZIndex = 25
 notifFrame.Parent = screenGui
 addCorner(notifFrame, 8)
 addStroke(notifFrame, Theme.Pink, 1.2)
@@ -182,7 +196,7 @@ notifLabel.TextColor3 = Theme.Text
 notifLabel.Font = Enum.Font.GothamMedium
 notifLabel.TextSize = 13
 notifLabel.TextXAlignment = isMobile and Enum.TextXAlignment.Right or Enum.TextXAlignment.Center
-notifLabel.ZIndex = 21
+notifLabel.ZIndex = 26
 notifLabel.Parent = notifFrame
 
 local notifToken = 0
@@ -223,28 +237,36 @@ mainFrame.Parent = screenGui
 addCorner(mainFrame, 12)
 addStroke(mainFrame, Theme.Border, 1.2)
 
--- Customer Background Image + Dark Readability Overlay
+-- Custom Background Image + Readability Overlay
 local bgImage = Instance.new("ImageLabel")
-bgImage.Name = "CustomerBackground"
+bgImage.Name = "CustomBackground"
 bgImage.Size = UDim2.new(1, 0, 1, 0)
 bgImage.Position = UDim2.new(0, 0, 0, 0)
 bgImage.BackgroundTransparency = 1
-bgImage.Image = resolveBackgroundImage(BACKGROUND_URL)
-bgImage.ImageTransparency = 0.25
+bgImage.Image = ""
+bgImage.ImageTransparency = 0.15
 bgImage.ScaleType = Enum.ScaleType.Crop
-bgImage.ZIndex = 0
+bgImage.ZIndex = 1
 bgImage.Parent = mainFrame
 addCorner(bgImage, 12)
 
-local bgOverlay = Instance.new("Frame")
-bgOverlay.Name = "BackgroundOverlay"
-bgOverlay.Size = UDim2.new(1, 0, 1, 0)
-bgOverlay.Position = UDim2.new(0, 0, 0, 0)
-bgOverlay.BackgroundColor3 = Theme.Overlay
-bgOverlay.BackgroundTransparency = 0.45
-bgOverlay.BorderSizePixel = 0
-bgOverlay.ZIndex = 1
-bgOverlay.Parent = mainFrame
+local bgTint = Instance.new("Frame")
+bgTint.Name = "BackgroundTint"
+bgTint.Size = UDim2.new(1, 0, 1, 0)
+bgTint.Position = UDim2.new(0, 0, 0, 0)
+bgTint.BackgroundColor3 = Theme.Background
+bgTint.BackgroundTransparency = 0.45
+bgTint.BorderSizePixel = 0
+bgTint.ZIndex = 2
+bgTint.Parent = mainFrame
+addCorner(bgTint, 12)
+
+task.spawn(function()
+	local customImg = loadCustomBackground(BACKGROUND_URL)
+	if customImg and bgImage and bgImage.Parent then
+		bgImage.Image = customImg
+	end
+end)
 
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = mainFrame
@@ -268,9 +290,9 @@ local topBar = Instance.new("Frame")
 topBar.Name = "TopBar"
 topBar.Size = UDim2.new(1, 0, 0, topBarHeight)
 topBar.BackgroundColor3 = Theme.Panel
-topBar.BackgroundTransparency = 0.12
+topBar.BackgroundTransparency = 0.18
 topBar.BorderSizePixel = 0
-topBar.ZIndex = 4
+topBar.ZIndex = 5
 topBar.Parent = mainFrame
 addCorner(topBar, 12)
 
@@ -278,9 +300,9 @@ local topBarCover = Instance.new("Frame")
 topBarCover.Size = UDim2.new(1, 0, 0, 12)
 topBarCover.Position = UDim2.new(0, 0, 1, -12)
 topBarCover.BackgroundColor3 = Theme.Panel
-topBarCover.BackgroundTransparency = 0.12
+topBarCover.BackgroundTransparency = 0.18
 topBarCover.BorderSizePixel = 0
-topBarCover.ZIndex = 4
+topBarCover.ZIndex = 5
 topBarCover.Parent = topBar
 
 -- Title: White "Kerr" + Pink "Hub"
@@ -289,7 +311,7 @@ titleContainer.Name = "TitleContainer"
 titleContainer.Size = UDim2.new(0, 120, 1, 0)
 titleContainer.Position = UDim2.new(0, 16, 0, 0)
 titleContainer.BackgroundTransparency = 1
-titleContainer.ZIndex = 5
+titleContainer.ZIndex = 6
 titleContainer.Parent = topBar
 
 local titleList = Instance.new("UIListLayout")
@@ -309,7 +331,7 @@ kerrLabel.TextColor3 = Theme.White
 kerrLabel.Font = Enum.Font.GothamBold
 kerrLabel.TextSize = 17
 kerrLabel.LayoutOrder = 1
-kerrLabel.ZIndex = 5
+kerrLabel.ZIndex = 6
 kerrLabel.Parent = titleContainer
 
 local hubLabel = Instance.new("TextLabel")
@@ -321,7 +343,7 @@ hubLabel.TextColor3 = Theme.Pink
 hubLabel.Font = Enum.Font.GothamBold
 hubLabel.TextSize = 17
 hubLabel.LayoutOrder = 2
-hubLabel.ZIndex = 5
+hubLabel.ZIndex = 6
 hubLabel.Parent = titleContainer
 
 -- Minimize Button Only (No X close button)
@@ -333,7 +355,7 @@ minimizeBtn.Text = "-"
 minimizeBtn.TextColor3 = Theme.Text
 minimizeBtn.Font = Enum.Font.GothamBold
 minimizeBtn.TextSize = 16
-minimizeBtn.ZIndex = 5
+minimizeBtn.ZIndex = 6
 minimizeBtn.Parent = topBar
 addCorner(minimizeBtn, 6)
 
@@ -344,6 +366,7 @@ searchBox.Name = "TopSearchBar"
 searchBox.Size = UDim2.new(0, searchWidth, 0, 28)
 searchBox.Position = UDim2.new(1, -80 - searchWidth, 0.5, -14)
 searchBox.BackgroundColor3 = Theme.Background
+searchBox.BackgroundTransparency = 0.2
 searchBox.PlaceholderText = "Search..."
 searchBox.PlaceholderColor3 = Theme.SubText
 searchBox.Text = ""
@@ -351,7 +374,7 @@ searchBox.TextColor3 = Theme.Text
 searchBox.Font = Enum.Font.GothamMedium
 searchBox.TextSize = 12
 searchBox.ClearTextOnFocus = false
-searchBox.ZIndex = 5
+searchBox.ZIndex = 6
 searchBox.Parent = topBar
 addCorner(searchBox, 6)
 addStroke(searchBox, Theme.Border, 1)
@@ -371,7 +394,7 @@ sizeLabel.TextColor3 = Theme.SubText
 sizeLabel.Font = Enum.Font.GothamMedium
 sizeLabel.TextSize = 11
 sizeLabel.TextXAlignment = Enum.TextXAlignment.Right
-sizeLabel.ZIndex = 5
+sizeLabel.ZIndex = 6
 sizeLabel.Parent = topBar
 
 -- Resize state shared so dragging the top bar doesn't conflict with resizing
@@ -425,7 +448,7 @@ contentListFrame.ScrollBarThickness = isMobile and 6 or 4
 contentListFrame.ScrollBarImageColor3 = Theme.Pink
 contentListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 contentListFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-contentListFrame.ZIndex = 3
+contentListFrame.ZIndex = 4
 contentListFrame.Parent = mainFrame
 
 local contentLayout = Instance.new("UIListLayout")
@@ -469,12 +492,12 @@ local function addButton(labelText, callback)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, 0, 0, 42)
 	btn.BackgroundColor3 = Theme.Panel
-	btn.BackgroundTransparency = 0.14
+	btn.BackgroundTransparency = 0.22
 	btn.Text = labelText
 	btn.TextColor3 = Theme.Text
 	btn.Font = Enum.Font.GothamMedium
 	btn.TextSize = 13
-	btn.ZIndex = 4
+	btn.ZIndex = 5
 	btn.Parent = contentListFrame
 	addCorner(btn, 8)
 	addStroke(btn, Theme.Border, 1)
@@ -495,119 +518,14 @@ local function addButton(labelText, callback)
 	return btn
 end
 
--- Unique Glowing Test Button Builder
-local function addGlowingButton(labelText, callback)
-	local wrapper = Instance.new("Frame")
-	wrapper.Name = "GlowingButtonWrapper"
-	wrapper.Size = UDim2.new(1, 0, 0, 48)
-	wrapper.BackgroundTransparency = 1
-	wrapper.ZIndex = 4
-	wrapper.Parent = contentListFrame
-
-	local glowAura = Instance.new("Frame")
-	glowAura.Name = "GlowAura"
-	glowAura.Size = UDim2.new(1, 6, 1, 6)
-	glowAura.Position = UDim2.new(0, -3, 0, -3)
-	glowAura.BackgroundColor3 = Theme.Pink
-	glowAura.BackgroundTransparency = 0.72
-	glowAura.BorderSizePixel = 0
-	glowAura.ZIndex = 4
-	glowAura.Parent = wrapper
-	addCorner(glowAura, 11)
-
-	local glowGradient = Instance.new("UIGradient")
-	glowGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Theme.Pink),
-		ColorSequenceKeypoint.new(0.5, Theme.Accent),
-		ColorSequenceKeypoint.new(1, Theme.PinkBright),
-	})
-	glowGradient.Parent = glowAura
-
-	local btn = Instance.new("TextButton")
-	btn.Name = "GlowingActionButton"
-	btn.Size = UDim2.new(1, 0, 1, 0)
-	btn.Position = UDim2.new(0, 0, 0, 0)
-	btn.BackgroundColor3 = Color3.fromRGB(36, 22, 46)
-	btn.BackgroundTransparency = 0.08
-	btn.Text = "✦  " .. labelText .. "  ✦"
-	btn.TextColor3 = Theme.White
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 13
-	btn.AutoButtonColor = false
-	btn.ZIndex = 5
-	btn.Parent = wrapper
-	addCorner(btn, 8)
-
-	local neonStroke = addStroke(btn, Theme.Pink, 1.8)
-	local btnGradient = Instance.new("UIGradient")
-	btnGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(244, 114, 182)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(129, 140, 248)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(244, 114, 182)),
-	})
-	btnGradient.Parent = btn
-
-	-- Continuous gentle glow pulse
-	task.spawn(function()
-		while wrapper and wrapper.Parent and screenGui and screenGui.Parent do
-			TweenService:Create(glowAura, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-				BackgroundTransparency = 0.42
-			}):Play()
-			TweenService:Create(neonStroke, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-				Thickness = 2.4,
-				Color = Theme.PinkBright
-			}):Play()
-			task.wait(1.15)
-			if not (wrapper and wrapper.Parent and screenGui and screenGui.Parent) then
-				break
-			end
-			TweenService:Create(glowAura, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-				BackgroundTransparency = 0.78
-			}):Play()
-			TweenService:Create(neonStroke, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-				Thickness = 1.5,
-				Color = Theme.Pink
-			}):Play()
-			task.wait(1.15)
-		end
-	end)
-
-	btn.MouseButton1Click:Connect(function()
-		TweenService:Create(glowAura, TweenInfo.new(0.12), {
-			BackgroundTransparency = 0.18
-		}):Play()
-		TweenService:Create(btn, TweenInfo.new(0.12), {
-			BackgroundColor3 = Color3.fromRGB(72, 32, 84)
-		}):Play()
-		task.delay(0.16, function()
-			if btn and btn.Parent then
-				TweenService:Create(btn, TweenInfo.new(0.2), {
-					BackgroundColor3 = Color3.fromRGB(36, 22, 46)
-				}):Play()
-			end
-			if glowAura and glowAura.Parent then
-				TweenService:Create(glowAura, TweenInfo.new(0.2), {
-					BackgroundTransparency = 0.65
-				}):Play()
-			end
-		end)
-		if callback then
-			callback()
-		end
-	end)
-
-	registerSearchable(wrapper, labelText .. " glow test")
-	return btn
-end
-
 local function addToggle(labelText, defaultState, callback)
 	local state = defaultState or false
 
 	local row = Instance.new("Frame")
 	row.Size = UDim2.new(1, 0, 0, 44)
 	row.BackgroundColor3 = Theme.Panel
-	row.BackgroundTransparency = 0.14
-	row.ZIndex = 4
+	row.BackgroundTransparency = 0.22
+	row.ZIndex = 5
 	row.Parent = contentListFrame
 	addCorner(row, 8)
 	addStroke(row, Theme.Border, 1)
@@ -621,7 +539,7 @@ local function addToggle(labelText, defaultState, callback)
 	label.Font = Enum.Font.GothamMedium
 	label.TextSize = 13
 	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.ZIndex = 5
+	label.ZIndex = 6
 	label.Parent = row
 
 	local switch = Instance.new("TextButton")
@@ -629,7 +547,7 @@ local function addToggle(labelText, defaultState, callback)
 	switch.Position = UDim2.new(1, -58, 0.5, -12)
 	switch.BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff
 	switch.Text = ""
-	switch.ZIndex = 5
+	switch.ZIndex = 6
 	switch.Parent = row
 	addCorner(switch, 12)
 
@@ -637,7 +555,7 @@ local function addToggle(labelText, defaultState, callback)
 	knob.Size = UDim2.new(0, 18, 0, 18)
 	knob.Position = state and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)
 	knob.BackgroundColor3 = Theme.Text
-	knob.ZIndex = 6
+	knob.ZIndex = 7
 	knob.Parent = switch
 	addCorner(knob, 9)
 
@@ -672,8 +590,8 @@ local function addSlider(labelText, minVal, maxVal, defaultVal, callback)
 	local container = Instance.new("Frame")
 	container.Size = UDim2.new(1, 0, 0, 56)
 	container.BackgroundColor3 = Theme.Panel
-	container.BackgroundTransparency = 0.14
-	container.ZIndex = 4
+	container.BackgroundTransparency = 0.22
+	container.ZIndex = 5
 	container.Parent = contentListFrame
 	addCorner(container, 8)
 	addStroke(container, Theme.Border, 1)
@@ -687,7 +605,7 @@ local function addSlider(labelText, minVal, maxVal, defaultVal, callback)
 	title.Font = Enum.Font.GothamMedium
 	title.TextSize = 13
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.ZIndex = 5
+	title.ZIndex = 6
 	title.Parent = container
 
 	local valueLbl = Instance.new("TextLabel")
@@ -699,14 +617,14 @@ local function addSlider(labelText, minVal, maxVal, defaultVal, callback)
 	valueLbl.Font = Enum.Font.GothamBold
 	valueLbl.TextSize = 13
 	valueLbl.TextXAlignment = Enum.TextXAlignment.Right
-	valueLbl.ZIndex = 5
+	valueLbl.ZIndex = 6
 	valueLbl.Parent = container
 
 	local track = Instance.new("Frame")
 	track.Size = UDim2.new(1, -28, 0, 8)
 	track.Position = UDim2.new(0, 14, 0, 36)
 	track.BackgroundColor3 = Theme.ToggleOff
-	track.ZIndex = 5
+	track.ZIndex = 6
 	track.Parent = container
 	addCorner(track, 4)
 
@@ -714,7 +632,7 @@ local function addSlider(labelText, minVal, maxVal, defaultVal, callback)
 	local initRatio = (currentVal - minVal) / math.max(maxVal - minVal, 1)
 	fill.Size = UDim2.new(initRatio, 0, 1, 0)
 	fill.BackgroundColor3 = Theme.Accent
-	fill.ZIndex = 6
+	fill.ZIndex = 7
 	fill.Parent = track
 	addCorner(fill, 4)
 
@@ -754,11 +672,7 @@ local function addSlider(labelText, minVal, maxVal, defaultVal, callback)
 	registerSearchable(container, labelText)
 end
 
--- Sample Controls (Single List + Glowing Test Button)
-addGlowingButton("Glowing Test Button", function()
-	notify("Glowing Test Button clicked!")
-end)
-
+-- Sample Controls (Single List)
 addButton("Test Notification", function()
 	notify("Kerr Hub action triggered!")
 end)
