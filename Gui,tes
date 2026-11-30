@@ -67,7 +67,11 @@ end))
 
 local Config = {
     MenuKey = Enum.KeyCode.RightControl,
-    MobileToggle = false
+    MobileToggle = UserInputService.TouchEnabled and true or false,
+    MobileButtonSize = 42,
+    MobileButtonX = 16,
+    MobileButtonY = 64,
+    WindowScale = 1.0
 }
 
 local Theme = {
@@ -147,7 +151,10 @@ local function UnloadScript()
     pcall(function()
         UserInputService.MouseBehavior = Enum.MouseBehavior.Default
     end)
-    if getgenv then getgenv().KerrHubUnload = nil end
+    if getgenv then
+        getgenv().KerrHubUnload = nil
+        getgenv().KerrHubToggleMenu = nil
+    end
 end
 
 if getgenv then getgenv().KerrHubUnload = UnloadScript end
@@ -315,8 +322,22 @@ mainWindow.ZIndex = 10
 mainWindow.Parent = screenGui
 table.insert(cleanUpInstances, mainWindow)
 
+local windowUiScale = Instance.new("UIScale")
+windowUiScale.Name = "KerrHubWindowScale"
+windowUiScale.Scale = Config.WindowScale or 1.0
+windowUiScale.Parent = mainWindow
+
+local function applyWindowScale(scaleVal)
+    local clamped = math.clamp(tonumber(scaleVal) or 1.0, 0.65, 1.25)
+    Config.WindowScale = clamped
+    if windowUiScale and windowUiScale.Parent then
+        windowUiScale.Scale = clamped
+    end
+end
+
 local frozenCameraCFrame = nil
 local frozenCameraFOV = nil
+local menuVisibleState = true
 
 local function setPlayerControlsEnabled(enabled)
     pcall(function()
@@ -336,10 +357,17 @@ local function setPlayerControlsEnabled(enabled)
 end
 
 local function setMenuVisible(visible)
-    mainWindow.Visible = visible
-    if visible then
-        frozenCameraCFrame = Camera.CFrame
-        frozenCameraFOV = Camera.FieldOfView
+    menuVisibleState = (visible == true)
+    if mainWindow and mainWindow.Parent then
+        mainWindow.Visible = menuVisibleState
+    end
+    if not menuVisibleState and activeDropdownClose then
+        pcall(function() activeDropdownClose() end)
+    end
+
+    if menuVisibleState then
+        frozenCameraCFrame = Camera and Camera.CFrame or nil
+        frozenCameraFOV = Camera and Camera.FieldOfView or nil
         UserInputService.MouseBehavior = Enum.MouseBehavior.Default
         UserInputService.MouseIconEnabled = true
 
@@ -382,6 +410,15 @@ local function setMenuVisible(visible)
             ContextActionService:UnbindAction("KerrHubMenuFreeze")
         end)
     end
+end
+
+local function toggleMenu()
+    local cur = (mainWindow and mainWindow.Parent) and mainWindow.Visible or menuVisibleState
+    setMenuVisible(not cur)
+end
+
+if getgenv then
+    getgenv().KerrHubToggleMenu = toggleMenu
 end
 
 local windowStroke = Instance.new("UIStroke")
@@ -870,7 +907,7 @@ local function addCheckbox(parent, labelText, defaultVal, callback)
     lbl.Parent = row
 
     local function updateState(newVal)
-        state = newVal
+        state = (newVal == true)
         box.BackgroundColor3 = state and Theme.AccentPink or Theme.ControlBg
         bStroke.Color = state and Theme.AccentPinkLight or Theme.BorderDark
         if type(callback) == "function" then callback(state) end
@@ -883,6 +920,137 @@ local function addCheckbox(parent, labelText, defaultVal, callback)
     return {
         Set = updateState,
         Get = function() return state end
+    }
+end
+
+local function addSlider(parent, labelText, minVal, maxVal, defaultVal, displayTemplate, callback)
+    local curVal = defaultVal or minVal
+
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, 0, 0, 28)
+    container.BackgroundTransparency = 1
+    container.ZIndex = 16
+    container.Parent = parent
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 12)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = MainFont
+    lbl.Text = labelText
+    lbl.TextColor3 = Theme.TextMuted
+    lbl.TextSize = 11.5
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 17
+    lbl.Parent = container
+
+    local track = Instance.new("TextButton")
+    track.Size = UDim2.new(1, 0, 0, 14)
+    track.Position = UDim2.new(0, 0, 0, 13)
+    track.BackgroundColor3 = Theme.ControlBg
+    track.BorderSizePixel = 0
+    track.Text = ""
+    track.AutoButtonColor = false
+    track.ZIndex = 17
+    track.Parent = container
+
+    local tStroke = Instance.new("UIStroke")
+    tStroke.Color = Theme.BorderDark
+    tStroke.Thickness = 1
+    tStroke.Parent = track
+
+    local fill = Instance.new("Frame")
+    local pct = math.clamp((curVal - minVal) / (maxVal - minVal), 0, 1)
+    fill.Size = UDim2.new(pct, 0, 1, 0)
+    fill.BackgroundColor3 = Theme.AccentPink
+    fill.BorderSizePixel = 0
+    fill.ZIndex = 18
+    fill.Parent = track
+
+    local fGrad = Instance.new("UIGradient")
+    fGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.AccentPinkLight),
+        ColorSequenceKeypoint.new(1, Theme.AccentPinkDark)
+    })
+    fGrad.Parent = fill
+
+    local decimals = 0
+    if displayTemplate then
+        local d = displayTemplate:match("%%%.(%d+)f")
+        if d then
+            decimals = tonumber(d)
+        elseif displayTemplate:find("%%f") then
+            decimals = 2
+        end
+    elseif (minVal % 1 ~= 0) or (maxVal % 1 ~= 0) or (curVal % 1 ~= 0) then
+        decimals = 2
+    end
+
+    local function roundVal(raw)
+        if decimals > 0 then
+            local mult = 10 ^ decimals
+            return math.clamp(math.floor(raw * mult + 0.5) / mult, minVal, maxVal)
+        else
+            return math.clamp(math.floor(raw + 0.5), minVal, maxVal)
+        end
+    end
+
+    local function getDisplay(v)
+        if displayTemplate then
+            return string.format(displayTemplate, v, maxVal)
+        end
+        return tostring(v)
+    end
+
+    local valLbl = Instance.new("TextLabel")
+    valLbl.Size = UDim2.new(1, 0, 1, 0)
+    valLbl.BackgroundTransparency = 1
+    valLbl.Font = MainFont
+    valLbl.Text = getDisplay(curVal)
+    valLbl.TextColor3 = Theme.TextWhite
+    valLbl.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    valLbl.TextStrokeTransparency = 0.3
+    valLbl.TextSize = 10.5
+    valLbl.ZIndex = 19
+    valLbl.Parent = track
+
+    local isSliding = false
+    local function updateFromInput(input)
+        local width = math.max(track.AbsoluteSize.X, 1)
+        local relX = math.clamp((input.Position.X - track.AbsolutePosition.X) / width, 0, 1)
+        local raw = minVal + (maxVal - minVal) * relX
+        curVal = roundVal(raw)
+        local visualPct = math.clamp((curVal - minVal) / (maxVal - minVal), 0, 1)
+        fill.Size = UDim2.new(visualPct, 0, 1, 0)
+        valLbl.Text = getDisplay(curVal)
+        if type(callback) == "function" then callback(curVal) end
+    end
+
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            isSliding = true
+            updateFromInput(input)
+        end
+    end)
+    table.insert(activeConnections, UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            isSliding = false
+        end
+    end))
+    table.insert(activeConnections, UserInputService.InputChanged:Connect(function(input)
+        if isSliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            updateFromInput(input)
+        end
+    end))
+
+    return {
+        Set = function(v)
+            local num = tonumber(v) or curVal
+            curVal = roundVal(num)
+            local p = math.clamp((curVal - minVal) / (maxVal - minVal), 0, 1)
+            fill.Size = UDim2.new(p, 0, 1, 0)
+            valLbl.Text = getDisplay(curVal)
+            if type(callback) == "function" then callback(curVal) end
+        end
     }
 end
 
@@ -1233,7 +1401,11 @@ local ProfileSystem = {
     defaultProfiles = {
         ["default"] = {
             MenuKey = Enum.KeyCode.RightControl,
-            MobileToggle = false
+            MobileToggle = UserInputService.TouchEnabled and true or false,
+            MobileButtonSize = 42,
+            MobileButtonX = 16,
+            MobileButtonY = 64,
+            WindowScale = 1.0
         }
     }
 }
@@ -1415,6 +1587,18 @@ end
 
 ProfileSystem.readStore()
 
+local mobileBtn = nil
+local function syncMobileButton()
+    if not mobileBtn or not mobileBtn.Parent then return end
+    local sz = math.clamp(tonumber(Config.MobileButtonSize) or 42, 28, 64)
+    local px = math.clamp(tonumber(Config.MobileButtonX) or 16, 0, 800)
+    local py = math.clamp(tonumber(Config.MobileButtonY) or 64, 0, 800)
+    mobileBtn.Size = UDim2.new(0, sz, 0, sz)
+    mobileBtn.Position = UDim2.new(0, px, 0, py)
+    mobileBtn.TextSize = math.max(12, math.floor(sz * 0.4))
+    mobileBtn.Visible = (Config.MobileToggle == true)
+end
+
 local pageSetting = tabPages["setting"]
 local cfgLeft = pageSetting:FindFirstChild("LeftCol")
 local cfgRight = pageSetting:FindFirstChild("RightCol")
@@ -1461,6 +1645,48 @@ ProfileSystem.autoLoadLabel.Parent = gbConfig
 
 addButton(gbConfig, "Unload script", UnloadScript)
 
+local gbMobile = createGroupbox(cfgRight, "Mobile Adjustment", "Tune toggle button & UI scale for mobile.")
+
+uiRegistry["MobileToggle"] = addCheckbox(gbMobile, "Mobile toggle button", Config.MobileToggle, function(v)
+    Config.MobileToggle = v
+    syncMobileButton()
+end)
+
+uiRegistry["MobileButtonSize"] = addSlider(gbMobile, "Button size", 28, 64, Config.MobileButtonSize, "%d px", function(v)
+    Config.MobileButtonSize = v
+    syncMobileButton()
+end)
+
+uiRegistry["MobileButtonX"] = addSlider(gbMobile, "Button X offset", 0, 400, Config.MobileButtonX, "%d px", function(v)
+    Config.MobileButtonX = v
+    syncMobileButton()
+end)
+
+uiRegistry["MobileButtonY"] = addSlider(gbMobile, "Button Y offset", 0, 500, Config.MobileButtonY, "%d px", function(v)
+    Config.MobileButtonY = v
+    syncMobileButton()
+end)
+
+uiRegistry["WindowScale"] = addSlider(gbMobile, "Menu UI scale", 0.65, 1.25, Config.WindowScale, "%.2fx", function(v)
+    applyWindowScale(v)
+end)
+
+addButton(gbMobile, "Reset mobile layout", function()
+    Config.MobileToggle = true
+    Config.MobileButtonSize = 42
+    Config.MobileButtonX = 16
+    Config.MobileButtonY = 64
+    Config.WindowScale = 1.0
+    if uiRegistry["MobileToggle"] then uiRegistry["MobileToggle"].Set(true) end
+    if uiRegistry["MobileButtonSize"] then uiRegistry["MobileButtonSize"].Set(42) end
+    if uiRegistry["MobileButtonX"] then uiRegistry["MobileButtonX"].Set(16) end
+    if uiRegistry["MobileButtonY"] then uiRegistry["MobileButtonY"].Set(64) end
+    if uiRegistry["WindowScale"] then uiRegistry["WindowScale"].Set(1.0) end
+    syncMobileButton()
+    applyWindowScale(1.0)
+    ShowNotification("KerrHub", "Mobile layout reset to default.", "INFO", 2.5)
+end)
+
 local gbShortcuts = createGroupbox(cfgRight, "Keybinds & Info")
 local kbMenu = Instance.new("TextLabel")
 kbMenu.Size = UDim2.new(1, 0, 0, 16)
@@ -1483,12 +1709,6 @@ folderInfo.TextSize = 11.5
 folderInfo.TextXAlignment = Enum.TextXAlignment.Left
 folderInfo.ZIndex = 17
 folderInfo.Parent = gbShortcuts
-
-uiRegistry["MobileToggle"] = addCheckbox(gbShortcuts, "Mobile toggle button", Config.MobileToggle, function(v)
-    Config.MobileToggle = v
-    local mBtn = screenGui:FindFirstChild("KerrHubMobileToggle")
-    if mBtn then mBtn.Visible = v end
-end)
 
 pcall(function()
     ProfileSystem.applyProfile(ProfileSystem.autoload, false)
@@ -1684,51 +1904,87 @@ end
 do
     local mBtn = Instance.new("TextButton")
     mBtn.Name = "KerrHubMobileToggle"
-    mBtn.Size = UDim2.new(0, 36, 0, 36)
-    mBtn.Position = UDim2.new(0, 16, 0, 50)
+    mBtn.Size = UDim2.new(0, Config.MobileButtonSize, 0, Config.MobileButtonSize)
+    mBtn.Position = UDim2.new(0, Config.MobileButtonX, 0, Config.MobileButtonY)
     mBtn.BackgroundColor3 = Theme.ButtonBg
     mBtn.BorderSizePixel = 0
     mBtn.Font = MainFont
     mBtn.Text = "K"
     mBtn.TextColor3 = Theme.AccentPinkLight
     mBtn.TextSize = 16
-    mBtn.ZIndex = 50
-    mBtn.Visible = (Config.MobileToggle == true or (Config.MobileToggle == nil and UserInputService.TouchEnabled))
+    mBtn.Active = true
+    mBtn.Selectable = true
+    mBtn.AutoButtonColor = true
+    mBtn.ZIndex = 950
+    mBtn.Visible = (Config.MobileToggle == true)
     mBtn.Parent = screenGui
     table.insert(cleanUpInstances, mBtn)
+    mobileBtn = mBtn
 
     Instance.new("UICorner", mBtn).CornerRadius = UDim.new(0, 8)
     local mStroke = Instance.new("UIStroke")
     mStroke.Color = Theme.AccentPink
-    mStroke.Thickness = 1.2
+    mStroke.Thickness = 1.4
     mStroke.Parent = mBtn
 
     local mDragging = false
-    local mDragStart, mStartPos
+    local mMoved = false
+    local mDragStart = Vector3.zero
+    local mStartPos = UDim2.new(0, Config.MobileButtonX, 0, Config.MobileButtonY)
+
     mBtn.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             mDragging = true
+            mMoved = false
             mDragStart = input.Position
             mStartPos = mBtn.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then mDragging = false end
-            end)
         end
     end)
+
     table.insert(activeConnections, UserInputService.InputChanged:Connect(function(input)
         if mDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - mDragStart
-            mBtn.Position = UDim2.new(mStartPos.X.Scale, mStartPos.X.Offset + delta.X, mStartPos.Y.Scale, mStartPos.Y.Offset + delta.Y)
+            if delta.Magnitude > 6 then
+                mMoved = true
+                local newX = math.max(0, mStartPos.X.Offset + delta.X)
+                local newY = math.max(0, mStartPos.Y.Offset + delta.Y)
+                Config.MobileButtonX = math.floor(newX + 0.5)
+                Config.MobileButtonY = math.floor(newY + 0.5)
+                mBtn.Position = UDim2.new(0, Config.MobileButtonX, 0, Config.MobileButtonY)
+            end
         end
     end))
+
+    table.insert(activeConnections, UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            if mDragging then
+                local wasTap = not mMoved
+                mDragging = false
+                if wasTap then
+                    local bPos = mBtn.AbsolutePosition
+                    local bSize = mBtn.AbsoluteSize
+                    local p = input.Position
+                    if p.X >= bPos.X and p.X <= (bPos.X + bSize.X) and p.Y >= bPos.Y and p.Y <= (bPos.Y + bSize.Y) then
+                        toggleMenu()
+                    end
+                end
+            end
+        end
+    end))
+
     mBtn.MouseButton1Click:Connect(function()
-        setMenuVisible(not mainWindow.Visible)
+        if not mMoved then
+            toggleMenu()
+        end
     end)
 end
 
+syncMobileButton()
+applyWindowScale(Config.WindowScale)
+
 table.insert(activeConnections, UserInputService.InputBegan:Connect(function(input, gpe)
     if input.KeyCode == Config.MenuKey then
-        setMenuVisible(not mainWindow.Visible)
+        toggleMenu()
         return
     end
 end))
